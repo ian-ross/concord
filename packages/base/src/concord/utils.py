@@ -6,8 +6,11 @@ import pandas as pd
 import s3fs
 
 
-def tstr(dt: datetime) -> str:
-    return dt.strftime('%Y%m%dT%H%M%SZ')
+def tstr(dt: datetime, suffix: str | None = None) -> str:
+    s = dt.strftime('%Y%m%dT%H%M%SZ')
+    if suffix is not None:
+        s += f'.{suffix}'
+    return s
 
 
 def round_time(dt: datetime, rounding: str) -> datetime:
