@@ -30,9 +30,10 @@ torchvision = [{ index = "pytorch-cu130" }]
 concord-api = { workspace = true }
 concord-base = { workspace = true }
 concord-workflows = { workspace = true }
-concord-services = { workspace = true }
 concord-storage-common = { workspace = true }
 concord-storage-api = { workspace = true }
 concord-storage-local = { workspace = true }
 concord-toolkit = { workspace = true }
 
+[tool.ruff.lint]
+extend-select = ["DTZ"]

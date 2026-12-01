@@ -2,7 +2,7 @@ from __future__ import annotations
 
 import json
 from dataclasses import dataclass
-from datetime import date, datetime
+from datetime import date, datetime, UTC
 from itertools import chain
 from pathlib import Path
 
@@ -79,7 +79,7 @@ def _goes_scene_start_time(fname: str) -> datetime:
     """Extract the start time from a GOES filename."""
     parts = fname.split('/')[-1].split('_')
     start = next(part for part in parts if part.startswith('s'))
-    return datetime.strptime(start[1:14], '%Y%j%H%M%S')
+    return datetime.strptime(start[1:14], '%Y%j%H%M%S').replace(tzinfo=UTC)
 
 
 def _list_scenes(platform: str, region: str, dt: date) -> SceneList:

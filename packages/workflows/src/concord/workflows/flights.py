@@ -1,5 +1,3 @@
-from datetime import date
-
 from hatchet_sdk import Hatchet, Context
 from pydantic import BaseModel
 

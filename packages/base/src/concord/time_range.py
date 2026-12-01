@@ -1,5 +1,9 @@
 from dataclasses import dataclass
 from datetime import datetime, timedelta
+from typing import Any, Self
+
+from pydantic import GetCoreSchemaHandler
+from pydantic_core import CoreSchema, core_schema
 
 
 @dataclass
@@ -51,6 +55,39 @@ class TimeList:
 
             self.sequences.append(TimeSequence(sorted_times[index]))
             index += 1
+
+    @classmethod
+    def from_sequences(cls, sequences: list[TimeSequence]) -> Self:
+        result = cls.__new__(cls)
+        result.sequences = list(sequences)
+        return result
+
+    @classmethod
+    def __get_pydantic_core_schema__(
+        cls,
+        _source_type: Any,
+        handler: GetCoreSchemaHandler,
+    ) -> CoreSchema:
+        sequences_schema = handler.generate_schema(list[TimeSequence])
+        from_sequences = core_schema.no_info_after_validator_function(
+            cls.from_sequences,
+            sequences_schema,
+        )
+
+        return core_schema.json_or_python_schema(
+            json_schema=from_sequences,
+            python_schema=core_schema.union_schema([
+                core_schema.is_instance_schema(cls),
+                from_sequences,
+            ]),
+            serialization=core_schema.plain_serializer_function_ser_schema(
+                lambda value: value.sequences,
+                return_schema=sequences_schema,
+            ),
+        )
+
+    def __repr__(self) -> str:
+        return f"{type(self).__name__}(sequences={self.sequences!r})"
 
     def __iter__(self):
         for sequence in self.sequences:

@@ -1,4 +1,4 @@
-from datetime import UTC, datetime, timedelta
+from datetime import timedelta
 from unittest.mock import Mock
 
 import pytest
@@ -8,6 +8,7 @@ from concord.instruments.transits import (
     _brackets_root,
     _PositionCache,
 )
+from concord.time import utc_datetime
 from concord.utils import Box
 
 
@@ -50,7 +51,7 @@ def test_transit_finder_validates_steps(search_step, time_tolerance, message):
 
 def test_sample_times_includes_a_short_final_interval():
     finder = TransitFinder(Mock(), search_step=timedelta(seconds=4))
-    start = datetime(2026, 1, 1, tzinfo=UTC)
+    start = utc_datetime(2026, 1, 1)
 
     assert finder._sample_times(start, start + timedelta(seconds=10)) == [
         start,
@@ -62,7 +63,7 @@ def test_sample_times_includes_a_short_final_interval():
 
 def test_deduplicate_times_sorts_and_merges_nearby_roots():
     finder = TransitFinder(Mock(), time_tolerance=timedelta(milliseconds=10))
-    start = datetime(2026, 1, 1, tzinfo=UTC)
+    start = utc_datetime(2026, 1, 1)
 
     result = finder._deduplicate_times(
         [
@@ -81,7 +82,7 @@ def test_deduplicate_times_sorts_and_merges_nearby_roots():
 
 
 def test_finds_ascending_latitude_transit_and_refines_boundaries():
-    start = datetime(2026, 1, 1, tzinfo=UTC)
+    start = utc_datetime(2026, 1, 1)
 
     def position(time):
         seconds = (time - start.replace(tzinfo=None)).total_seconds()
@@ -113,7 +114,7 @@ def test_finds_ascending_latitude_transit_and_refines_boundaries():
 
 
 def test_finds_transit_through_a_date_line_crossing_box():
-    start = datetime(2026, 1, 1, tzinfo=UTC)
+    start = utc_datetime(2026, 1, 1)
 
     def position(time):
         seconds = (time - start.replace(tzinfo=None)).total_seconds()
@@ -140,7 +141,7 @@ def test_finds_transit_through_a_date_line_crossing_box():
 
 
 def test_transit_is_clipped_to_the_requested_window():
-    start = datetime(2026, 1, 1, tzinfo=UTC)
+    start = utc_datetime(2026, 1, 1)
 
     def position(time):
         seconds = (time - start.replace(tzinfo=None)).total_seconds()
@@ -161,7 +162,7 @@ def test_transit_is_clipped_to_the_requested_window():
 
 def test_transit_finder_rejects_empty_time_window():
     finder = TransitFinder(Mock())
-    start = datetime(2026, 1, 1, tzinfo=UTC)
+    start = utc_datetime(2026, 1, 1)
     box = Box(north=10, south=0, east=10, west=0)
 
     with pytest.raises(ValueError, match="end must be later than start"):
@@ -169,7 +170,7 @@ def test_transit_finder_rejects_empty_time_window():
 
 
 def test_direction_detects_descending_motion():
-    time = datetime(2026, 1, 1, tzinfo=UTC)
+    time = utc_datetime(2026, 1, 1)
     positions = {
         time - timedelta(seconds=1): (0.0, 2.0, 0.0),
         time + timedelta(seconds=1): (0.0, 1.0, 0.0),
@@ -182,7 +183,7 @@ def test_direction_detects_descending_motion():
 
 
 def test_position_cache_looks_up_each_time_once_and_passes_naive_time_to_orbital():
-    time = datetime(2026, 1, 1, 12, tzinfo=UTC)
+    time = utc_datetime(2026, 1, 1, 12)
     orbital = FunctionalOrbital(lambda value: (1, 2, 3))
     tles = TLEs(orbital)
     positions = _PositionCache("TEST", tles)  # type: ignore[arg-type]

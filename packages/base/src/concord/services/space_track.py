@@ -1,13 +1,15 @@
 from __future__ import annotations
 
 import sqlite3
-from datetime import UTC, date, datetime, timedelta
+from datetime import date, datetime, timedelta
 from importlib.resources import files
 from pathlib import Path
 
 import httpx
 from pydantic import BaseModel
 from pyorbital.orbital import Orbital
+
+from concord.time import utc_datetime
 
 
 SPACE_TRACK_BASE_URL = 'https://www.space-track.org'
@@ -175,5 +177,5 @@ def _epoch_to_timestamp(epoch: str) -> float:
         year += 1900
     day_of_year = int(epoch[2:5])
     fractional_day = float(epoch[5:])
-    dt = datetime(year, 1, 1, tzinfo=UTC) + timedelta(days=day_of_year - 1 + fractional_day)
+    dt = utc_datetime(year, 1, 1) + timedelta(days=day_of_year - 1 + fractional_day)
     return dt.timestamp()

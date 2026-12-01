@@ -1,11 +1,12 @@
 import json
-from datetime import UTC, datetime, timedelta
+from datetime import timedelta
 from pathlib import Path
 
 import pyarrow as pa
 import pyarrow.parquet as pq
 
 from concord.services.gmn import Run, RunDirectory
+from concord.time import utc_datetime
 
 
 def make_run_directory(tmp_path: Path) -> RunDirectory:
@@ -52,8 +53,8 @@ def make_run_directory(tmp_path: Path) -> RunDirectory:
     pq.write_table(
         pa.table({
             "timestamp": pa.array([
-                datetime(2026, 10, 8, 0, 0, 5, 250000, tzinfo=UTC),
-                datetime(2026, 10, 8, 0, 0, 5, 250000, tzinfo=UTC),
+                utc_datetime(2026, 10, 8, 0, 0, 5, 250000),
+                utc_datetime(2026, 10, 8, 0, 0, 5, 250000),
             ], type=pa.timestamp("ns", tz="UTC")),
             "x": [20.0, 10.0],
             "y": [40.0, 30.0],
@@ -74,14 +75,14 @@ def test_run_directory_reads_camera_overlay_data(tmp_path: Path):
 
     frame = run_directory.attribution_frame(
         "flight-1",
-        datetime(2026, 10, 8, 0, 0, 4, tzinfo=UTC),
+        utc_datetime(2026, 10, 8, 0, 0, 4),
     )
     track = run_directory.flight_track_overlay_data("flight-1", frame)
     detections = run_directory.contrail_detection_overlay_data(frame, "flight-1")
 
     assert frame.frame_id == 1
-    assert frame.capture_time == datetime(
-        2026, 10, 8, 0, 0, 5, 250000, tzinfo=UTC
+    assert frame.capture_time == utc_datetime(
+        2026, 10, 8, 0, 0, 5, 250000
     )
     assert [point.age_seconds for point in track] == [10.0, 5.0]
     assert [(point.x, point.y) for point in track] == [(10.0, 30.0), (20.0, 40.0)]

@@ -17,6 +17,7 @@ from concord.bands import BandArray
 from concord.grid import Swath
 from concord.instruments.transits import TransitFinder
 from concord.services.space_track import TLEDatabase
+from concord.time import utc_datetime
 from concord.utils import EXTENT
 
 # TODO: Make this configurable.
@@ -257,7 +258,7 @@ def _list_files(
 
     """
     transit_finder = TransitFinder(tles)
-    start_time = datetime(dt.year, dt.month, dt.day, tzinfo=UTC)
+    start_time = utc_datetime(dt.year, dt.month, dt.day)
     end_time = start_time + timedelta(days=1)
 
     files = []

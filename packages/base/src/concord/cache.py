@@ -1,4 +1,4 @@
-from datetime import datetime
+from datetime import datetime, UTC
 import os
 from pathlib import Path
 from shutil import rmtree
@@ -29,7 +29,7 @@ class Cache:
         # If we have a version cached in the local cache, return it,
         # updating modification time for LRU caching.
         if local_fname.exists():
-            epoch = datetime.now().timestamp()
+            epoch = datetime.now(tz=UTC).timestamp()
             os.utime(local_fname, (epoch, epoch))
             # print('Using cached %s: %s', self.name, local_fname)
             return np.load(local_fname)

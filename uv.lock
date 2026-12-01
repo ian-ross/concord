@@ -18,7 +18,6 @@ members = [
     "concord-cli",
     "concord-dev-cli",
     "concord-root",
-    "concord-services",
     "concord-storage-api",
     "concord-storage-common",
     "concord-storage-local",
@@ -501,10 +500,15 @@ version = "0.1.0"
 source = { editable = "packages/base" }
 dependencies = [
     { name = "appdirs" },
+    { name = "httpx" },
+    { name = "httpx-retries" },
+    { name = "libarchive-c" },
     { name = "netcdf4" },
     { name = "numpy" },
     { name = "pandas" },
+    { name = "pyarrow" },
     { name = "pydantic" },
+    { name = "pyorbital" },
     { name = "pyproj" },
     { name = "pyresample" },
     { name = "rasterio" },
@@ -514,16 +518,22 @@ dependencies = [
     { name = "shapely" },
     { name = "torch" },
     { name = "torchvision" },
+    { name = "tqdm" },
     { name = "xarray" },
 ]
 
 [package.metadata]
 requires-dist = [
     { name = "appdirs", specifier = ">=1.4.4" },
+    { name = "httpx", specifier = ">=0.28.1" },
+    { name = "httpx-retries", specifier = ">=0.6.0" },
+    { name = "libarchive-c", specifier = ">=5.3" },
     { name = "netcdf4", specifier = ">=1.7.5.1.post1" },
     { name = "numpy", specifier = ">=2.5.5" },
     { name = "pandas", specifier = ">=3.1.1" },
+    { name = "pyarrow", specifier = ">=26.0.1" },
     { name = "pydantic", specifier = ">=2.14.4" },
+    { name = "pyorbital", specifier = ">=1.14.0" },
     { name = "pyproj", specifier = ">=3.8.0" },
     { name = "pyresample", specifier = ">=1.35.0" },
     { name = "rasterio", specifier = ">=1.5.2" },
@@ -533,6 +543,7 @@ requires-dist = [
     { name = "shapely", specifier = ">=2.2.0" },
     { name = "torch", specifier = ">=2.14.1", index = "https://download.pytorch.org/whl/cu130" },
     { name = "torchvision", specifier = ">=0.29.1", index = "https://download.pytorch.org/whl/cu130" },
+    { name = "tqdm", specifier = ">=4.70.1" },
     { name = "xarray", specifier = ">=2026.9.0" },
 ]
 
@@ -591,29 +602,6 @@ dev = [
     { name = "pyright", specifier = ">=1.1.414" },
     { name = "pytest", specifier = ">=9.2.0" },
     { name = "ruff", specifier = ">=0.17.6" },
-]
-
-[[package]]
-name = "concord-services"
-version = "0.1.0"
-source = { editable = "packages/services" }
-dependencies = [
-    { name = "httpx" },
-    { name = "httpx-retries" },
-    { name = "libarchive-c" },
-    { name = "pyarrow" },
-    { name = "pyorbital" },
-    { name = "tqdm" },
-]
-
-[package.metadata]
-requires-dist = [
-    { name = "httpx", specifier = ">=0.28.1" },
-    { name = "httpx-retries", specifier = ">=0.6.0" },
-    { name = "libarchive-c", specifier = ">=5.3" },
-    { name = "pyarrow", specifier = ">=26.0.1" },
-    { name = "pyorbital", specifier = ">=1.14.0" },
-    { name = "tqdm", specifier = ">=4.70.1" },
 ]
 
 [[package]]

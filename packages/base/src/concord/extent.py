@@ -1,10 +1,10 @@
-from dataclasses import dataclass
+from typing import Self
 
 import numpy as np
+from pydantic import BaseModel, model_validator
 
 
-@dataclass
-class Extent:
+class Extent(BaseModel):
     """A latitude/longitude extent.
 
     The extent is defined by a lower-left corner (southwest) and an upper-right
@@ -21,10 +21,9 @@ class Extent:
     south: float
     east: float
     west: float
-    all_longitudes: bool = False
-    longitude_width: float = 0.0
 
-    def __post_init__(self) -> None:
+    @model_validator(mode="after")
+    def validate_bounds(self) -> Self:
         if not -90.0 <= self.south <= 90.0:
             raise ValueError("south latitude must be between -90 and 90")
         if not -90.0 <= self.north <= 90.0:
@@ -36,11 +35,19 @@ class Extent:
         if not -180.0 <= self.east <= 180.0:
             raise ValueError("east longitude must be between -180 and 180")
 
-        raw_width = self.east - self.west
-        self.all_longitudes = abs(raw_width) == 360.0
-        if raw_width == 0.0:
-            raise ValueError("the box must have nonzero longitude width")
-        self.longitude_width = 360.0 if self.all_longitudes else raw_width % 360.0
+        if self.east == self.west:
+            raise ValueError("the extent must have nonzero longitude width")
+        return self
+
+    @property
+    def all_longitudes(self) -> bool:
+        return abs(self.east - self.west) == 360.0
+
+    @property
+    def longitude_width(self) -> float:
+        if self.all_longitudes:
+            return 360.0
+        return (self.east - self.west) % 360.0
 
     def contains(
             self, lat: float | np.ndarray, lon: float | np.ndarray

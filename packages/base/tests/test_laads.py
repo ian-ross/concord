@@ -1,10 +1,10 @@
-from datetime import UTC, datetime
 from pathlib import Path
 from unittest.mock import Mock
 
 import pytest
 
 from concord.services import laads
+from concord.time import utc_datetime
 
 
 @pytest.fixture(autouse=True)
@@ -28,8 +28,8 @@ def test_list_granules_requests_details_and_filters_acquisition_times():
 
     names = client.list_granules(
         "VNP02IMG",
-        datetime(2024, 1, 1, 5, 54, tzinfo=UTC),
-        datetime(2024, 1, 1, 6, 0, tzinfo=UTC),
+        utc_datetime(2024, 1, 1, 5, 54),
+        utc_datetime(2024, 1, 1, 6, 0),
     )
 
     assert names == [
@@ -52,8 +52,8 @@ def test_time_filter_handles_julian_days_and_inclusive_bounds():
 
     assert laads.Client.time_filter(
         names,
-        datetime(2023, 12, 31, 23, 59, tzinfo=UTC),
-        datetime(2024, 1, 1, 0, 0, tzinfo=UTC),
+        utc_datetime(2023, 12, 31, 23, 59),
+        utc_datetime(2024, 1, 1, 0, 0),
     ) == names[:2]
 
 

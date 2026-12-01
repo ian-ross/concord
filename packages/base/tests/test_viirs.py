@@ -1,4 +1,4 @@
-from datetime import UTC, date, datetime, timedelta
+from datetime import date, datetime, timedelta
 from pathlib import Path
 from types import SimpleNamespace
 from typing import cast
@@ -9,6 +9,7 @@ import pytest
 from concord.grid import Swath
 from concord.instruments.viirs import data as viirs_data
 from concord.instruments.viirs.data import VIIRSFiles, _fill_along_track
+from concord.time import utc_datetime
 
 
 class Variable:
@@ -44,7 +45,7 @@ def test_viirs_files_convert_paths_serialize_and_parse_time(tmp_path: Path):
 
     restored = VIIRSFiles.from_dict(files.to_dict(), tmp_path)
 
-    assert files.time == datetime(2024, 1, 1, 17, 18, tzinfo=UTC)
+    assert files.time == utc_datetime(2024, 1, 1, 17, 18)
     assert restored.platform == "Suomi-NPP"
     assert restored.data == tmp_path / files.data.name
     assert restored.navigation == tmp_path / files.navigation.name
@@ -148,7 +149,7 @@ def transit(start: datetime, end: datetime):
 def test_list_granules_queries_selected_products_and_pairs_sorted_results(
     tmp_path: Path,
 ):
-    start = datetime(2026, 1, 1, tzinfo=UTC)
+    start = utc_datetime(2026, 1, 1)
     end = start + timedelta(hours=1)
     transit_finder = Mock(return_value=[transit(start, end)])
     responses = {
@@ -182,7 +183,7 @@ def test_list_granules_queries_selected_products_and_pairs_sorted_results(
 def test_list_granules_deduplicates_names_and_warns_on_mismatch(
     tmp_path: Path, caplog: pytest.LogCaptureFixture
 ):
-    start = datetime(2026, 1, 1, tzinfo=UTC)
+    start = utc_datetime(2026, 1, 1)
     end = start + timedelta(hours=1)
     transit_finder = Mock(return_value=[transit(start, end), transit(start, end)])
     client = Mock()
@@ -230,8 +231,8 @@ def test_list_files_for_date_collects_all_platforms(monkeypatch, tmp_path: Path)
     assert list_granules.call_count == 3
     for call in list_granules.call_args_list:
         assert call.kwargs == {"bands": "MI"}
-        assert call.args[1] == datetime(2026, 1, 2, tzinfo=UTC)
-        assert call.args[2] == datetime(2026, 1, 3, tzinfo=UTC)
+        assert call.args[1] == utc_datetime(2026, 1, 2)
+        assert call.args[2] == utc_datetime(2026, 1, 3)
         assert call.args[3] == tmp_path
         assert call.args[5] is client
 
@@ -239,7 +240,7 @@ def test_list_files_for_date_collects_all_platforms(monkeypatch, tmp_path: Path)
 def test_list_files_writes_then_reads_json_cache(tmp_path: Path, monkeypatch):
     monkeypatch.chdir(tmp_path)
     data_dir = tmp_path / "data"
-    timestamp = datetime(2026, 1, 2, 3, 4, tzinfo=UTC)
+    timestamp = utc_datetime(2026, 1, 2, 3, 4)
     expected = {
         timestamp: VIIRSFiles(
             "Suomi-NPP",

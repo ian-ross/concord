@@ -1,4 +1,4 @@
-from datetime import UTC, date, datetime, timedelta
+from datetime import date, datetime, timedelta
 from pathlib import Path
 from unittest.mock import Mock
 
@@ -6,6 +6,7 @@ import httpx
 import pytest
 
 from concord.services import space_track
+from concord.time import utc_datetime
 
 
 PLATFORM = "TESTSAT"
@@ -170,7 +171,7 @@ def test_download_logs_in_fetches_tles_and_ignores_duplicates(
     assert rows == [
         (
             PLATFORM,
-            datetime(2024, 1, 1, 12, tzinfo=UTC).timestamp(),
+            utc_datetime(2024, 1, 1, 12).timestamp(),
             LINE1,
             LINE2,
         )
@@ -180,7 +181,7 @@ def test_download_logs_in_fetches_tles_and_ignores_duplicates(
 def test_lookup_selects_nearest_tle_within_tolerance(
     database: space_track.TLEDatabase,
 ):
-    requested = datetime(2024, 1, 2, 12, tzinfo=UTC)
+    requested = utc_datetime(2024, 1, 2, 12)
     insert_tle(database, requested - timedelta(hours=2), "older", "older-2")
     insert_tle(database, requested + timedelta(minutes=30), "near", "near-2")
 
@@ -196,7 +197,7 @@ def test_lookup_uses_cached_tle_without_downloading(
     database: space_track.TLEDatabase,
     monkeypatch: pytest.MonkeyPatch,
 ):
-    epoch = datetime(2024, 1, 2, 12, tzinfo=UTC)
+    epoch = utc_datetime(2024, 1, 2, 12)
     insert_tle(database, epoch - timedelta(hours=1))
     download = Mock()
     database.download = download
@@ -215,7 +216,7 @@ def test_lookup_downloads_wider_date_range_on_cache_miss(
     database: space_track.TLEDatabase,
     monkeypatch: pytest.MonkeyPatch,
 ):
-    epoch = datetime(2024, 1, 2, 12, tzinfo=UTC)
+    epoch = utc_datetime(2024, 1, 2, 12)
 
     def download(platform, start_epoch, end_epoch):
         assert platform == PLATFORM
@@ -238,7 +239,7 @@ def test_lookup_downloads_wider_date_range_on_cache_miss(
 def test_lookup_raises_when_download_finds_no_tle(
     database: space_track.TLEDatabase,
 ):
-    epoch = datetime(2024, 1, 2, 12, tzinfo=UTC)
+    epoch = utc_datetime(2024, 1, 2, 12)
     database.download = Mock()
 
     with pytest.raises(
@@ -254,9 +255,9 @@ def test_lookup_raises_when_download_finds_no_tle(
 @pytest.mark.parametrize(
     ("epoch", "expected"),
     [
-        ("24001.50000000", datetime(2024, 1, 1, 12, tzinfo=UTC)),
-        ("56001.00000000", datetime(2056, 1, 1, tzinfo=UTC)),
-        ("57001.00000000", datetime(1957, 1, 1, tzinfo=UTC)),
+        ("24001.50000000", utc_datetime(2024, 1, 1, 12)),
+        ("56001.00000000", utc_datetime(2056, 1, 1)),
+        ("57001.00000000", utc_datetime(1957, 1, 1)),
     ],
 )
 def test_epoch_to_timestamp_uses_tle_year_pivot(epoch: str, expected: datetime):

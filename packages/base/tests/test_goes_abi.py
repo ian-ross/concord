@@ -8,6 +8,7 @@ import xarray as xr
 from concord.instruments.goes_abi import data as goes_data
 from concord.instruments.goes_abi.data import GOESFiles
 from concord.instruments.goes_abi.grid import ABIGrid
+from concord.time import utc_datetime
 
 
 def goes_name(product: str, time: datetime, suffix: str = "file") -> str:
@@ -62,8 +63,8 @@ def test_load_brightness_temperatures_reads_mcmipc_bands(monkeypatch, tmp_path: 
 
 def test_list_files_matches_products_with_the_same_scan_start(monkeypatch):
     requested = date(2026, 1, 2)
-    matching_time = datetime(2026, 1, 2, 3, 4, 5)
-    missing_time = datetime(2026, 1, 2, 4, 5, 6)
+    matching_time = utc_datetime(2026, 1, 2, 3, 4, 5)
+    missing_time = utc_datetime(2026, 1, 2, 4, 5, 6)
 
     class FakeS3:
         def glob(self, pattern):
@@ -97,7 +98,7 @@ def test_list_files_matches_products_with_the_same_scan_start(monkeypatch):
 
 def test_list_files_writes_then_reads_json_cache(tmp_path: Path, monkeypatch):
     monkeypatch.chdir(tmp_path)
-    timestamp = datetime(2026, 1, 2, 3, 4, 5)
+    timestamp = utc_datetime(2026, 1, 2, 3, 4, 5)
     expected = {
         timestamp: GOESFiles(
             Path("m.nc"),
