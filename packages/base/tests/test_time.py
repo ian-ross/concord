@@ -1,13 +1,183 @@
 import json
-from datetime import datetime, timedelta
+from datetime import date, datetime, timedelta
 
 import pytest
-from concord.time import TimeList, TimeSequence, utc_datetime
+from concord.time import DayList, DaySequence, TimeList, TimeSequence, utc_datetime
 from pydantic import BaseModel, ValidationError
 
 
 class TimeListModel(BaseModel):
     times: TimeList
+
+
+class DayListModel(BaseModel):
+    days: DayList
+
+
+def test_day_sequence_iterates_by_integer_day_step():
+    sequence = DaySequence(date(2024, 1, 1), length=3, step=2)
+
+    assert len(sequence) == 3
+    assert list(sequence) == [
+        date(2024, 1, 1),
+        date(2024, 1, 3),
+        date(2024, 1, 5),
+    ]
+
+
+@pytest.mark.parametrize(
+    "sequence",
+    [
+        DaySequence(date(2024, 1, 1), length=0),
+        DaySequence(date(2024, 1, 1), length=1),
+    ],
+)
+def test_day_sequence_accepts_non_negative_lengths(sequence):
+    assert len(sequence) >= 0
+
+
+@pytest.mark.parametrize(
+    "kwargs",
+    [
+        {"length": -1},
+        {"step": 0},
+        {"step": -1},
+    ],
+)
+def test_day_sequence_rejects_invalid_values(kwargs):
+    with pytest.raises(ValueError):
+        DaySequence(date(2024, 1, 1), **kwargs)
+
+
+def test_day_list_compresses_and_sorts_days():
+    day_list = DayList([
+        date(2024, 1, 10),
+        date(2024, 1, 5),
+        date(2024, 1, 1),
+        date(2024, 1, 3),
+    ])
+
+    assert day_list.sequences == [
+        DaySequence(date(2024, 1, 1), length=3, step=2),
+        DaySequence(date(2024, 1, 10)),
+    ]
+    assert len(day_list) == 4
+    assert list(day_list) == [
+        date(2024, 1, 1),
+        date(2024, 1, 3),
+        date(2024, 1, 5),
+        date(2024, 1, 10),
+    ]
+
+
+def test_day_list_repr_displays_compressed_sequences():
+    day_list = DayList([
+        date(2024, 1, 1),
+        date(2024, 1, 3),
+        date(2024, 1, 5),
+        date(2024, 1, 10),
+    ])
+
+    assert repr(day_list) == (
+        "DayList(sequences=["
+        "DaySequence(start=datetime.date(2024, 1, 1), length=3, step=2), "
+        "DaySequence(start=datetime.date(2024, 1, 10), length=1, step=None)])"
+    )
+
+
+def test_day_list_pydantic_accepts_existing_instance():
+    day_list = DayList([date(2024, 1, 1)])
+
+    model = DayListModel(days=day_list)
+
+    assert model.days is day_list
+
+
+def test_day_list_pydantic_serializes_sequences():
+    day_list = DayList([
+        date(2024, 1, 1),
+        date(2024, 1, 3),
+        date(2024, 1, 5),
+        date(2024, 1, 10),
+    ])
+    model = DayListModel(days=day_list)
+
+    assert model.model_dump() == {
+        "days": [
+            {
+                "start": date(2024, 1, 1),
+                "length": 3,
+                "step": 2,
+            },
+            {
+                "start": date(2024, 1, 10),
+                "length": 1,
+                "step": None,
+            },
+        ]
+    }
+    assert json.loads(model.model_dump_json()) == {
+        "days": [
+            {
+                "start": "2024-01-01",
+                "length": 3,
+                "step": 2,
+            },
+            {
+                "start": "2024-01-10",
+                "length": 1,
+                "step": None,
+            },
+        ]
+    }
+
+
+def test_day_list_pydantic_deserializes_sequences_without_recompression():
+    model = DayListModel.model_validate({
+        "days": [
+            {"start": "2024-01-01", "length": 3, "step": 2},
+            {"start": "2024-01-07", "length": 2, "step": 2},
+        ]
+    })
+
+    assert model.days.sequences == [
+        DaySequence(date(2024, 1, 1), length=3, step=2),
+        DaySequence(date(2024, 1, 7), length=2, step=2),
+    ]
+    assert list(model.days) == [
+        date(2024, 1, 1),
+        date(2024, 1, 3),
+        date(2024, 1, 5),
+        date(2024, 1, 7),
+        date(2024, 1, 9),
+    ]
+
+
+def test_day_list_pydantic_json_schema_uses_day_sequences():
+    schema = DayListModel.model_json_schema()
+
+    assert schema["properties"]["days"]["type"] == "array"
+    assert schema["properties"]["days"]["items"] == {
+        "$ref": "#/$defs/DaySequence"
+    }
+    assert schema["$defs"]["DaySequence"]["properties"]["start"]["format"] == (
+        "date"
+    )
+    assert schema["$defs"]["DaySequence"]["properties"]["step"]["anyOf"][0] == {
+        "type": "integer",
+    }
+
+
+@pytest.mark.parametrize(
+    "sequence",
+    [
+        {"start": "2024-01-01", "length": -1},
+        {"start": "2024-01-01", "step": 0},
+    ],
+)
+def test_day_list_pydantic_rejects_invalid_sequences(sequence):
+    with pytest.raises(ValidationError):
+        DayListModel.model_validate({"days": [sequence]})
 
 
 def test_time_list_isolated_times():
