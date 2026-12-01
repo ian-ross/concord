@@ -26,7 +26,7 @@ def mask_to_outlines(mask: np.ndarray, geom: HasCells) -> dict:
             for row, column in zip(rows, columns, strict=True)
         ]
         geometry = unary_union(cells)
-        feature_properties = {"pixel_count": int(len(rows))}
+        feature_properties = {"pixel_count": len(rows)}
         features.append({
             "type": "Feature",
             "properties": feature_properties,

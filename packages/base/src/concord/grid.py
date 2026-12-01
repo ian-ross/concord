@@ -1,23 +1,24 @@
 from __future__ import annotations
 
 import concurrent.futures
-from dataclasses import dataclass
+import itertools
 import os
-from typing import overload, Self, Protocol
 import warnings
+from dataclasses import dataclass
+from typing import Protocol, Self, overload
 
 import numpy as np
-from pyresample.geometry import AreaDefinition
-import xarray as xr
-from pyproj import CRS, Transformer
 import pyresample
 import pyresample.area_config
+import rasterio
+import xarray as xr
+from pyproj import CRS, Transformer
+from pyresample.geometry import AreaDefinition
 from pyresample.image import ImageContainer
 from pyresample.utils import generate_nearest_neighbour_linesample_arrays
-import rasterio
 
-from .cache import Cache
 from .bands import BandArray
+from .cache import Cache
 
 
 class HasCells(Protocol):
@@ -255,11 +256,11 @@ class Grid(HasCells):
             width=self.area.width,
             height=self.area.height
         )
-        return dict(
-            driver='GTiff', dtype=dtype, count=channels,
-            width=self.area.width, height=self.area.height,
-            crs=self.area.crs, transform=transform
-        )
+        return {
+            'driver': 'GTiff', 'dtype': dtype, 'count': channels,
+            'width': self.area.width, 'height': self.area.height,
+            'crs': self.area.crs, 'transform': transform
+        }
 
     def to_lcc(self, x: float, y: float) -> tuple[float, float]:
         """Convert coordinates from this grid to LCC grid."""
@@ -301,7 +302,7 @@ class Grid(HasCells):
                     nprocs=os.cpu_count() or 1
                 )
             )
-            return dict(row_indexes=row_indexes, col_indexes=col_indexes)
+            return {'row_indexes': row_indexes, 'col_indexes': col_indexes}
 
         indexes = self._index_cache.get((self, target), calculate)
         self._row_indexes[target] = indexes['row_indexes']
@@ -348,7 +349,7 @@ class Grid(HasCells):
                         _do_pixel_area_block,
                         clons[irows:irowe+1], clats[irows:irowe+1], self.area.crs
                     ): (irows, irowe)
-                    for irows, irowe in zip(row_limits[:-1], row_limits[1:])
+                    for irows, irowe in itertools.pairwise(row_limits)
                 }
                 for future in concurrent.futures.as_completed(futures):
                     # Usual destination indexing trick with futures
@@ -357,7 +358,7 @@ class Grid(HasCells):
                     pixels[irows:irowe, :] = future.result()
 
             # Return in a dictionary for compatibility with caching system.
-            return dict(pixel_areas=pixels)
+            return {'pixel_areas': pixels}
 
         areas = self._pixel_area_cache.get((self,), calculate)
         return areas['pixel_areas']
@@ -392,10 +393,10 @@ class Grid(HasCells):
 
             row_indexes = self.row_indexes(target)
             col_indexes = self.col_indexes(target)
-            coords = dict(
-                longitude=(['y', 'x'], target.lons),
-                latitude=(['y', 'x'], target.lats)
-            )
+            coords = {
+                'longitude': (['y', 'x'], target.lons),
+                'latitude': (['y', 'x'], target.lats)
+            }
 
             match data:
                 case xr.Dataset():

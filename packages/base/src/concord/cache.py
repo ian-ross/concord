@@ -1,12 +1,11 @@
-from datetime import datetime, UTC
 import os
+from collections.abc import Callable, Hashable
+from datetime import UTC, datetime
 from pathlib import Path
 from shutil import rmtree
-from typing import Hashable, Callable
 
-from appdirs import user_cache_dir
 import numpy as np
-
+from appdirs import user_cache_dir
 
 PROJECT_NAME = 'concord'
 

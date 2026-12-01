@@ -1,8 +1,8 @@
 from __future__ import annotations
 
-from logging import Logger
 import os
 from datetime import UTC, datetime
+from logging import Logger
 from pathlib import Path
 
 import httpx
@@ -81,29 +81,27 @@ class Client:
         """Retrieve granule file from LAADS.
 
         Returns retrieved file size."""
-        with httpx.Client(transport=transport) as client:
-            with client.stream(
-                    'GET',
-                    BASE_URL + 'content/archives/' + name,
-                    headers={'Authorization': 'Bearer ' + self.token}
-            ) as response:
-                response.raise_for_status()
-                total_size = int(response.headers.get('content-length', 0))
+        with httpx.Client(transport=transport) as client, client.stream(
+                'GET',
+                BASE_URL + 'content/archives/' + name,
+                headers={'Authorization': 'Bearer ' + self.token}
+        ) as response:
+            response.raise_for_status()
+            total_size = int(response.headers.get('content-length', 0))
 
-                if logger is not None:
-                    logger.info('Downloading %s (%s)', name, total_size)
-                downloaded = 0
-                with tqdm(total=total_size, unit='B', unit_scale=True,
-                        mininterval=5, disable=None) as pb:
-                    with open(outdir / name, 'wb') as fp:
-                        for chunk in response.iter_bytes(64 * 1024):
-                            pb.update(len(chunk))
-                            downloaded += len(chunk)
-                            fp.write(chunk)
+            if logger is not None:
+                logger.info('Downloading %s (%s)', name, total_size)
+            downloaded = 0
+            with tqdm(total=total_size, unit='B', unit_scale=True,
+                    mininterval=5, disable=None) as pb, open(outdir / name, 'wb') as fp:
+                for chunk in response.iter_bytes(64 * 1024):
+                    pb.update(len(chunk))
+                    downloaded += len(chunk)
+                    fp.write(chunk)
 
-                if total_size != 0 and downloaded != total_size:
-                    raise RuntimeError(f'VIIRS data download failed: {name}')
-                return total_size
+            if total_size != 0 and downloaded != total_size:
+                raise RuntimeError(f'VIIRS data download failed: {name}')
+            return total_size
 
     def _make_request(self, path, **kwargs):
         """Make a LAADS API request.

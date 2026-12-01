@@ -6,11 +6,9 @@ from importlib.resources import files
 from pathlib import Path
 
 import httpx
+from concord.time import utc_datetime
 from pydantic import BaseModel
 from pyorbital.orbital import Orbital
-
-from concord.time import utc_datetime
-
 
 SPACE_TRACK_BASE_URL = 'https://www.space-track.org'
 
@@ -88,12 +86,12 @@ class TLEDatabase:
             def to_row(line: str) -> tuple[int, str]:
                 parts = line.strip().split(' ')
                 return int(parts[-1]), parts[0]
-            platform_data = [
-                to_row(line)
-                for line in
-                open(files('pyorbital.etc') / 'platforms.txt').readlines() # type: ignore
-                if line.strip() and not line.startswith('#')
-            ]
+            with open(files('pyorbital.etc') / 'platforms.txt') as fp:  # type: ignore
+                platform_data = [
+                    to_row(line)
+                    for line in fp
+                    if line.strip() and not line.startswith('#')
+                ]
             self.conn.executemany('''
                 INSERT OR IGNORE INTO platforms (id, name) VALUES (?, ?)
             ''', platform_data)

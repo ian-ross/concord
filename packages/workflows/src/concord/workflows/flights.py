@@ -1,4 +1,4 @@
-from hatchet_sdk import Hatchet, Context
+from hatchet_sdk import Context, Hatchet
 from pydantic import BaseModel
 
 # TODO: What configuration is needed to make this work?

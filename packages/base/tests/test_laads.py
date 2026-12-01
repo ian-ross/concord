@@ -2,7 +2,6 @@ from pathlib import Path
 from unittest.mock import Mock
 
 import pytest
-
 from concord.services import laads
 from concord.time import utc_datetime
 

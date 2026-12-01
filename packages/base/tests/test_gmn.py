@@ -4,7 +4,6 @@ from pathlib import Path
 
 import pyarrow as pa
 import pyarrow.parquet as pq
-
 from concord.services.gmn import Run, RunDirectory
 from concord.time import utc_datetime
 

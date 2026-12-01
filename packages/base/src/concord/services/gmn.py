@@ -15,8 +15,8 @@ from pathlib import Path
 import httpx
 import libarchive
 import pyarrow.parquet as pq
-from pydantic import BaseModel
 from httpx_retries import Retry, RetryTransport
+from pydantic import BaseModel
 
 # Retry logic for GMN downloads.
 
@@ -396,8 +396,7 @@ class CameraArchive:
                     return
                 r.raise_for_status()
                 with open(dest, 'ab' if r.status_code == 206 else 'wb') as fh:
-                    for chunk in r.iter_bytes(1 << 20):
-                        fh.write(chunk)
+                    fh.writelines(r.iter_bytes(1 << 20))
 
     def download_dir(self, path, dest: Path):
         """Download a ZIP archive and extract it into dest as it arrives."""
@@ -437,5 +436,4 @@ class CameraArchive:
 
                         target.parent.mkdir(parents=True, exist_ok=True)
                         with open(target, "wb") as fh:
-                            for chunk in entry.get_blocks(1 << 20):
-                                fh.write(chunk)
+                            fh.writelines(entry.get_blocks(1 << 20))

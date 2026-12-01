@@ -2,16 +2,15 @@ from __future__ import annotations
 
 import json
 from dataclasses import dataclass
-from datetime import date, datetime, UTC
+from datetime import UTC, date, datetime
 from itertools import chain
 from pathlib import Path
 
 import s3fs
 import xarray as xr
-
 from concord.bands import BandArray
 from concord.instruments.goes_abi.grid import ABIGrid
-from concord.time_range import TimeList
+from concord.time import TimeList
 
 
 @dataclass
@@ -71,8 +70,7 @@ class SceneList:
         return len(self.scene_times)
 
     def __iter__(self):
-        for scene_time in self.scene_times:
-            yield scene_time
+        yield from self.scene_times
 
 
 def _goes_scene_start_time(fname: str) -> datetime:
@@ -127,14 +125,14 @@ def _list_files(dt: date) -> dict[datetime, GOESFiles]:
     mcmipc = {_goes_scene_start_time(f): f for f in mcmipc_files if f.endswith('.nc')}
 
     result = {}
-    for dt in mcmipc.keys():
-        if all(dt in radc[ch] for ch in ['C11', 'C13', 'C14', 'C15']):
-            result[dt] = GOESFiles(
-                mcmipc=Path(mcmipc[dt]),
-                c11=Path(radc['C11'][dt]),
-                c13=Path(radc['C13'][dt]),
-                c14=Path(radc['C14'][dt]),
-                c15=Path(radc['C15'][dt])
+    for d, path in mcmipc.items():
+        if all(d in radc[ch] for ch in ['C11', 'C13', 'C14', 'C15']):
+            result[d] = GOESFiles(
+                mcmipc=Path(path),
+                c11=Path(radc['C11'][d]),
+                c13=Path(radc['C13'][d]),
+                c14=Path(radc['C14'][d]),
+                c15=Path(radc['C15'][d])
             )
     return result
 

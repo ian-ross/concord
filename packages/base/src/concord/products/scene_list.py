@@ -1,10 +1,9 @@
 from datetime import date
 
-from pydantic import BaseModel
-
 from concord.enums import Platform, Sensor
 from concord.extent import Extent
-from concord.time_range import TimeList
+from concord.time import TimeList
+from pydantic import BaseModel
 
 
 class SceneList(BaseModel):

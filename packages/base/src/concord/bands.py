@@ -6,7 +6,6 @@ from typing import TYPE_CHECKING
 import numpy as np
 from skimage.morphology import erosion
 
-
 if TYPE_CHECKING:
     from .grid import Grid
 

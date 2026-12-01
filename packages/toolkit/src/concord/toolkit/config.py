@@ -3,9 +3,8 @@ from __future__ import annotations
 import tomllib
 from pathlib import Path
 
-from pydantic import BaseModel
-
 from concord.services import gmn, laads, space_track
+from pydantic import BaseModel
 
 
 class ServicesConfig(BaseModel):

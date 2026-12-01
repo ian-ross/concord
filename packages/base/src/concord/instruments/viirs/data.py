@@ -8,14 +8,13 @@ from datetime import UTC, date, datetime, timedelta
 from functools import cached_property
 from pathlib import Path
 
-import concord.services.laads as laads
 import netCDF4 as nc4
 import numpy as np
 import xarray as xr
-
 from concord.bands import BandArray
 from concord.grid import Swath
 from concord.instruments.transits import TransitFinder
+from concord.services import laads
 from concord.services.space_track import TLEDatabase
 from concord.time import utc_datetime
 from concord.utils import EXTENT

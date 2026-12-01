@@ -7,6 +7,7 @@ never contacts the OrbNav service.
 
 from __future__ import annotations
 
+import itertools
 from collections.abc import Generator
 from dataclasses import dataclass
 from datetime import datetime, timedelta
@@ -14,7 +15,6 @@ from enum import Enum
 
 from concord.services.space_track import TLEDatabase
 from concord.utils import Box
-
 
 DEFAULT_SEARCH_STEP = timedelta(seconds=30)
 DEFAULT_TIME_TOLERANCE = timedelta(milliseconds=10)
@@ -132,7 +132,7 @@ class TransitFinder:
     ) -> list[datetime]:
         roots: list[datetime] = []
 
-        for left_time, right_time in zip(samples, samples[1:]):
+        for left_time, right_time in itertools.pairwise(samples):
             left_lon, left_lat, _ = positions[left_time]
             right_lon, right_lat, _ = positions[right_time]
 
@@ -212,7 +212,7 @@ class TransitFinder:
             box: Box,
     ) -> list[tuple[datetime, datetime]]:
         intervals: list[tuple[datetime, datetime]] = []
-        for left, right in zip(cuts, cuts[1:]):
+        for left, right in itertools.pairwise(cuts):
             if right - left <= self.time_tolerance:
                 continue
             middle = left + (right - left) / 2

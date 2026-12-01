@@ -2,8 +2,7 @@ import json
 from datetime import datetime, timedelta
 
 import pytest
-from concord.time import utc_datetime
-from concord.time_range import TimeList, TimeSequence
+from concord.time import TimeList, TimeSequence, utc_datetime
 from pydantic import BaseModel, ValidationError
 
 

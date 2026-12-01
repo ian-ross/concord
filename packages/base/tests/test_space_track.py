@@ -4,10 +4,8 @@ from unittest.mock import Mock
 
 import httpx
 import pytest
-
 from concord.services import space_track
 from concord.time import utc_datetime
-
 
 PLATFORM = "TESTSAT"
 PLATFORM_ID = 99999

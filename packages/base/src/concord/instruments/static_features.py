@@ -10,6 +10,7 @@ from pathlib import Path
 from typing import Any
 
 import numpy as np
+from concord.grid import LCC_GRID, LONLAT_CRS, Grid, Swath
 from pyproj import Transformer
 from pyresample.geometry import SwathDefinition
 from pyresample.kd_tree import resample_nearest
@@ -17,9 +18,6 @@ from rasterio.features import rasterize
 from rasterio.transform import Affine, from_bounds
 from skimage.measure import label
 from skimage.morphology import dilation
-
-from concord.grid import LCC_GRID, LONLAT_CRS, Grid, Swath
-
 
 NATURAL_EARTH = files('concord.assets') / 'static-features' / 'natural-earth-5.0.0'
 

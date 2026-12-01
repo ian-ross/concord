@@ -1,11 +1,9 @@
 from datetime import datetime
 from pathlib import Path
 
-from pydantic import BaseModel
-
 from concord.extent import Extent
 from concord.utils import tstr
-
+from pydantic import BaseModel
 
 # TODO: Do we need some sort of scene list/time list for this at a daily
 # resolution? We definitely want to be able to determine which days have
