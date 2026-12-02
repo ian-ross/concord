@@ -80,25 +80,25 @@ def _goes_scene_start_time(fname: str) -> datetime:
     return datetime.strptime(start[1:14], '%Y%j%H%M%S').replace(tzinfo=UTC)
 
 
-def _list_scenes(platform: str, region: str, dt: date) -> SceneList:
-    yday = dt.toordinal() - date(dt.year, 1, 1).toordinal() + 1
+# def _list_scenes(platform: str, region: str, dt: date) -> SceneList:
+#     yday = dt.toordinal() - date(dt.year, 1, 1).toordinal() + 1
 
-    radc_prefix = f'noaa-goes19/ABI-L1b-RadC/{dt.year}/{yday:03d}'
-    file_prefix = 'OR_ABI-L1b-RadC-M6C11'
-    files = chain.from_iterable(
-        s3.glob(f'{radc_prefix}/{hr:02d}/{file_prefix}*') for hr in range(24)
-    )
-    file_list = list(files)
-    print(sorted(file_list))
-    print(f'Found {len(file_list)} files for {platform} {region} on {dt}')
-    scene_times = [_goes_scene_start_time(f) for f in file_list if f.endswith('.nc')]
+#     radc_prefix = f'noaa-goes19/ABI-L1b-RadC/{dt.year}/{yday:03d}'
+#     file_prefix = 'OR_ABI-L1b-RadC-M6C11'
+#     files = chain.from_iterable(
+#         s3.glob(f'{radc_prefix}/{hr:02d}/{file_prefix}*') for hr in range(24)
+#     )
+#     file_list = list(files)
+#     print(sorted(file_list))
+#     print(f'Found {len(file_list)} files for {platform} {region} on {dt}')
+#     scene_times = [_goes_scene_start_time(f) for f in file_list if f.endswith('.nc')]
 
-    return SceneList(
-        platform=platform,
-        instrument='goes_abi',
-        region=region,
-        scene_times=TimeList(scene_times)
-    )
+#     return SceneList(
+#         platform=platform,
+#         instrument='goes_abi',
+#         region=region,
+#         scene_times=TimeList(scene_times)
+#     )
 
 
 def _list_files(dt: date) -> dict[datetime, GOESFiles]:

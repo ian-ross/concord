@@ -12,12 +12,12 @@ import netCDF4 as nc4
 import numpy as np
 import xarray as xr
 from concord.bands import BandArray
+from concord.enums import Region
 from concord.grid import Swath
 from concord.instruments.transits import TransitFinder
 from concord.services import laads
 from concord.services.space_track import TLEDatabase
 from concord.time import utc_datetime
-from concord.utils import EXTENT
 
 # TODO: Make this configurable.
 MAX_WORKERS = 8
@@ -164,6 +164,7 @@ def _fill_along_track(bt: np.ndarray) -> np.ndarray:
 
 def list_granules(
         platform: str,
+        region: Region,
         start_time: datetime,
         end_time: datetime,
         data_dir: Path,
@@ -214,7 +215,7 @@ def list_granules(
     prods = PRODUCTS[platform]
 
     with ThreadPoolExecutor(max_workers=MAX_WORKERS) as ex:
-        for t in transit_finder(platform, start_time, end_time, EXTENT):
+        for t in transit_finder(platform, start_time, end_time, region.extent):
             if 'M' in bands:
                 futs.append(ex.submit(get, prods.moderate_data, t))
                 futs.append(ex.submit(get, prods.moderate_navigation, t))
@@ -249,6 +250,7 @@ def list_granules(
 
 def _list_files(
         dt: date,
+        region: Region,
         data_dir: Path,
         tles: TLEDatabase,
         laads_client: laads.Client
@@ -263,7 +265,7 @@ def _list_files(
     files = []
     for sat in PLATFORMS:
         files += list_granules(
-            sat, start_time, end_time, data_dir,
+            sat, region, start_time, end_time, data_dir,
             transit_finder, laads_client, bands='MI'
         )
 
@@ -271,7 +273,11 @@ def _list_files(
 
 
 def list_files(
-        dt: date, data_dir: Path, tles: TLEDatabase, laads_client: laads.Client
+        dt: date,
+        region: Region,
+        data_dir: Path,
+        tles: TLEDatabase,
+        laads_client: laads.Client
 ) -> dict[datetime, VIIRSFiles]:
     all_files_cache = Path('all_files_cache.json')
     if all_files_cache.exists():
@@ -281,7 +287,7 @@ def list_files(
                 for k, v in json.load(fp).items()
             }
     else:
-        all_files = _list_files(dt, data_dir, tles, laads_client)
+        all_files = _list_files(dt, region, data_dir, tles, laads_client)
         with open(all_files_cache, 'w') as fp:
             json.dump(
                 {k.isoformat(): v.to_dict() for k, v in all_files.items()},

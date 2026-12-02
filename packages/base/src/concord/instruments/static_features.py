@@ -137,13 +137,14 @@ def _rasterize_swath_features(
         area.geocentric_resolution(),
         sw.geocentric_resolution(),
     )
-    return resample_nearest(
+    resampled: np.ndarray = resample_nearest(
         area,
         regular_mask,
         sw,
         radius_of_influence=radius,
         fill_value=0,
-    ).astype(bool)
+    )
+    return resampled.astype(bool)
 
 
 def _project_line(geometry: Mapping[str, Any], transformer: Transformer) -> dict[str, Any]:

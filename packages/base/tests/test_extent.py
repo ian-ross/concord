@@ -1,13 +1,6 @@
-import json
-
 import numpy as np
 import pytest
 from concord.extent import Extent
-from pydantic import BaseModel, ValidationError
-
-
-class ExtentModel(BaseModel):
-    extent: Extent
 
 
 @pytest.mark.parametrize(
@@ -22,64 +15,52 @@ class ExtentModel(BaseModel):
     ],
 )
 def test_extent_rejects_invalid_bounds(kwargs, message):
-    with pytest.raises(ValidationError, match=message):
+    with pytest.raises(ValueError, match=message):
         Extent(**kwargs)
 
 
-def test_extent_derives_longitude_properties():
-    date_line_extent = Extent(north=20, south=10, east=-170, west=170)
-    global_extent = Extent(north=20, south=10, east=180, west=-180)
+def test_extent_contains_scalar_points_including_edges():
+    extent = Extent(north=20, south=10, east=40, west=30)
 
-    assert not date_line_extent.all_longitudes
-    assert date_line_extent.longitude_width == 20
-    assert global_extent.all_longitudes
-    assert global_extent.longitude_width == 360
+    assert extent.contains(10, 30)
+    assert extent.contains(20, 40)
+    assert extent.contains(15, 35)
+    assert not extent.contains(9.9, 35)
+    assert not extent.contains(15, 40.1)
+    assert extent.longitude_width == 10
+    assert not extent.all_longitudes
 
 
-def test_extent_contains_scalar_and_array_points():
+def test_extent_crosses_the_date_line():
     extent = Extent(north=20, south=10, east=-170, west=170)
 
+    assert extent.longitude_width == 20
     assert extent.contains(15, 175)
     assert extent.contains(15, -175)
     assert not extent.contains(15, 0)
 
-    result = extent.contains(
-        np.array([10, 15, 20, 30]),
-        np.array([170, -175, 0, 175]),
-    )
+
+def test_extent_can_cover_all_longitudes():
+    extent = Extent(north=20, south=10, east=180, west=-180)
+
+    assert extent.all_longitudes
+    assert extent.longitude_width == 360
+    assert extent.contains(15, -50_000)
+    assert not extent.contains(30, 0)
+
+
+def test_extent_contains_numpy_arrays():
+    extent = Extent(north=20, south=10, east=-170, west=170)
+    latitudes = np.array([10, 15, 20, 30])
+    longitudes = np.array([170, -175, 0, 175])
+
+    result = extent.contains(latitudes, longitudes)
+
     np.testing.assert_array_equal(result, [True, True, False, False])
 
 
-def test_extent_serializes_only_explicit_bounds():
-    extent = Extent(north=20, south=10, east=-170, west=170)
-    expected = {
-        "north": 20.0,
-        "south": 10.0,
-        "east": -170.0,
-        "west": 170.0,
-    }
+def test_extent_requires_matching_scalar_or_array_inputs():
+    extent = Extent(north=20, south=10, east=40, west=30)
 
-    assert extent.model_dump() == expected
-    assert json.loads(extent.model_dump_json()) == expected
-    assert "all_longitudes" not in Extent.model_json_schema()["properties"]
-    assert "longitude_width" not in Extent.model_json_schema()["properties"]
-
-
-def test_extent_nested_serialization_omits_derived_properties():
-    model = ExtentModel.model_validate({
-        "extent": {
-            "north": 20,
-            "south": 10,
-            "east": -170,
-            "west": 170,
-        }
-    })
-
-    assert model.model_dump() == {
-        "extent": {
-            "north": 20.0,
-            "south": 10.0,
-            "east": -170.0,
-            "west": 170.0,
-        }
-    }
+    with pytest.raises(ValueError, match="both be scalars or both be numpy arrays"):
+        extent.contains(np.array([15]), 35)

@@ -6,6 +6,7 @@ from unittest.mock import Mock
 
 import numpy as np
 import pytest
+from concord.enums import Region
 from concord.grid import Swath
 from concord.instruments.viirs import data as viirs_data
 from concord.instruments.viirs.data import VIIRSFiles, _fill_along_track
@@ -162,14 +163,15 @@ def test_list_granules_queries_selected_products_and_pairs_sorted_results(
     client.list_granules.side_effect = lambda product, start, end: responses[product]
 
     result = viirs_data.list_granules(
-        "Suomi-NPP", start, end, tmp_path, transit_finder, client, bands="MI"
+        "Suomi-NPP", Region.CONUS,
+        start, end, tmp_path, transit_finder, client, bands="MI"
     )
 
     assert [(item.data.name, item.navigation.name) for item in result] == [
         (responses["VNP02IMG"][0], responses["VNP03IMG"][0]),
         (responses["VNP02MOD"][0], responses["VNP03MOD"][0]),
     ]
-    transit_finder.assert_called_once_with("Suomi-NPP", start, end, viirs_data.EXTENT)
+    transit_finder.assert_called_once_with("Suomi-NPP", start, end, Region.CONUS.extent)
     assert client.list_granules.call_count == 4
     assert {call.args[0] for call in client.list_granules.call_args_list} == set(
         responses
@@ -196,7 +198,8 @@ def test_list_granules_deduplicates_names_and_warns_on_mismatch(
     client.list_granules.side_effect = list_names
 
     result = viirs_data.list_granules(
-        "Suomi-NPP", start, end, tmp_path, transit_finder, client, bands="M"
+        "Suomi-NPP", Region.CONUS,
+        start, end, tmp_path, transit_finder, client, bands="M"
     )
 
     assert result == []
@@ -207,7 +210,7 @@ def test_list_files_for_date_collects_all_platforms(monkeypatch, tmp_path: Path)
     requested = date(2026, 1, 2)
     list_granules = Mock()
 
-    def files_for(platform, *args, **kwargs):
+    def files_for(platform, region, *args, **kwargs):
         index = viirs_data.PLATFORMS.index(platform)
         minute = 10 + index
         code = {"NOAA-20": "VJ1", "NOAA-21": "VJ2", "Suomi-NPP": "VNP"}[platform]
@@ -224,17 +227,18 @@ def test_list_files_for_date_collects_all_platforms(monkeypatch, tmp_path: Path)
     tles = Mock()
     client = Mock()
 
-    result = viirs_data._list_files(requested, tmp_path, tles, client)
+    result = viirs_data._list_files(requested, Region.CONUS, tmp_path, tles, client)
 
     assert len(result) == 3
     assert {item.platform for item in result.values()} == set(viirs_data.PLATFORMS)
     assert list_granules.call_count == 3
     for call in list_granules.call_args_list:
         assert call.kwargs == {"bands": "MI"}
-        assert call.args[1] == utc_datetime(2026, 1, 2)
-        assert call.args[2] == utc_datetime(2026, 1, 3)
-        assert call.args[3] == tmp_path
-        assert call.args[5] is client
+        assert call.args[1] == Region.CONUS
+        assert call.args[2] == utc_datetime(2026, 1, 2)
+        assert call.args[3] == utc_datetime(2026, 1, 3)
+        assert call.args[4] == tmp_path
+        assert call.args[6] is client
 
 
 def test_list_files_writes_then_reads_json_cache(tmp_path: Path, monkeypatch):
@@ -253,10 +257,10 @@ def test_list_files_writes_then_reads_json_cache(tmp_path: Path, monkeypatch):
     tles = Mock()
     client = Mock()
 
-    first = viirs_data.list_files(date(2026, 1, 2), data_dir, tles, client)
+    first = viirs_data.list_files(date(2026, 1, 2), Region.CONUS, data_dir, tles, client)
     list_remote.return_value = {}
-    second = viirs_data.list_files(date(2026, 1, 2), data_dir, tles, client)
+    second = viirs_data.list_files(date(2026, 1, 2), Region.CONUS, data_dir, tles, client)
 
     assert first == expected
     assert second == expected
-    list_remote.assert_called_once_with(date(2026, 1, 2), data_dir, tles, client)
+    list_remote.assert_called_once_with(date(2026, 1, 2), Region.CONUS, data_dir, tles, client)

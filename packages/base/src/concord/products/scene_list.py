@@ -1,14 +1,13 @@
 from datetime import date
 
-from concord.enums import Platform, Sensor
-from concord.extent import Extent
+from concord.enums import Platform, Sensor, Region
 from concord.time import TimeList
-from pydantic import BaseModel
+from concord.products.base import DataProduct
 
 
-class SceneList(BaseModel):
+class SceneList(DataProduct):
     platform: Platform
     sensor: Sensor
     day: date
-    region: Extent
+    region: Region
     scene_times: TimeList

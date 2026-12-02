@@ -77,7 +77,3 @@ class Extent(BaseModel):
         else:
             s += f'{self.west:.2f}:{self.east:.2f}'
         return s
-
-
-# TODO: Handle other extents. (Named regions?)
-BASE_EXTENT = Extent(north=60.0, south=0.0, east=-50.0, west=-140.0)

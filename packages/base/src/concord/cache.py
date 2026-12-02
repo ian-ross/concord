@@ -1,5 +1,5 @@
 import os
-from collections.abc import Callable, Hashable
+from collections.abc import Callable, Hashable, Sequence
 from datetime import UTC, datetime
 from pathlib import Path
 from shutil import rmtree
@@ -20,7 +20,7 @@ class Cache:
         # Local (writeable) cache directory.
         self.local_cache_dir = Path(user_cache_dir(PROJECT_NAME)) / name
 
-    def get(self, hashables: list[Hashable], fn: Callable):
+    def get(self, hashables: Sequence[Hashable], fn: Callable):
         # Build filename from hashable objects.
         f = '-'.join([format(abs(hash(h)), 'x') for h in hashables]) + '.npz'
         local_fname = self.local_cache_dir / f

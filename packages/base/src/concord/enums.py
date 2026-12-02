@@ -1,5 +1,7 @@
 from enum import Enum
 
+from concord.extent import Extent
+
 
 class Platform(str, Enum):
     GOES_19 = 'GOES-19'
@@ -15,3 +17,13 @@ class Sensor(str, Enum):
     ABI = 'GOES ABI'
     VIIRS = 'VIIRS'
     CAMERA = 'camera'
+
+
+class Region(str, Enum):
+    CONUS = 'CONUS'
+
+    @property
+    def extent(self) -> Extent:
+        match self:
+            case Region.CONUS:
+                return Extent(north=60.0, south=0.0, east=-50.0, west=-140.0)

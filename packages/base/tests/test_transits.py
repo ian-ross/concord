@@ -9,7 +9,7 @@ from concord.instruments.transits import (
     _PositionCache,
 )
 from concord.time import utc_datetime
-from concord.utils import Box
+from concord.extent import Extent
 
 
 class FunctionalOrbital:
@@ -94,7 +94,7 @@ def test_finds_ascending_latitude_transit_and_refines_boundaries():
         search_step=timedelta(seconds=4),
         time_tolerance=timedelta(milliseconds=1),
     )
-    box = Box(north=10, south=0, east=1, west=-1)
+    box = Extent(north=10, south=0, east=1, west=-1)
 
     transits = list(finder("TEST", start, start + timedelta(seconds=20), box))
 
@@ -126,7 +126,7 @@ def test_finds_transit_through_a_date_line_crossing_box():
         search_step=timedelta(seconds=4),
         time_tolerance=timedelta(milliseconds=1),
     )
-    box = Box(north=5, south=-5, east=-170, west=170)
+    box = Extent(north=5, south=-5, east=-170, west=170)
 
     (transit,) = list(finder("TEST", start, start + timedelta(seconds=20), box))
 
@@ -152,7 +152,7 @@ def test_transit_is_clipped_to_the_requested_window():
         search_step=timedelta(seconds=3),
         time_tolerance=timedelta(milliseconds=1),
     )
-    box = Box(north=20, south=-20, east=1, west=-1)
+    box = Extent(north=20, south=-20, east=1, west=-1)
 
     (transit,) = list(finder("TEST", start, start + timedelta(seconds=10), box))
 
@@ -163,7 +163,7 @@ def test_transit_is_clipped_to_the_requested_window():
 def test_transit_finder_rejects_empty_time_window():
     finder = TransitFinder(Mock())
     start = utc_datetime(2026, 1, 1)
-    box = Box(north=10, south=0, east=10, west=0)
+    box = Extent(north=10, south=0, east=10, west=0)
 
     with pytest.raises(ValueError, match="end must be later than start"):
         list(finder("TEST", start, start, box))

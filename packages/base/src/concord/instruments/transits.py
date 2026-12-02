@@ -14,7 +14,7 @@ from datetime import datetime, timedelta
 from enum import Enum
 
 from concord.services.space_track import TLEDatabase
-from concord.utils import Box
+from concord.extent import Extent
 
 DEFAULT_SEARCH_STEP = timedelta(seconds=30)
 DEFAULT_TIME_TOLERANCE = timedelta(milliseconds=10)
@@ -75,7 +75,7 @@ class TransitFinder:
             sat: str,
             start_utc: datetime,
             end_utc: datetime,
-            box: Box,
+            extent: Extent,
     ) -> Generator[TransitFinder.Transit, None, None]:
         """Return nadir transits through a latitude/longitude box.
 
@@ -93,7 +93,7 @@ class TransitFinder:
 
         samples = self._sample_times(start_utc, end_utc)
         boundaries = self._deduplicate_times(
-            self._find_boundary_times(samples, positions, box)
+            self._find_boundary_times(samples, positions, extent)
         )
         cuts = [
             start_utc,
@@ -101,7 +101,7 @@ class TransitFinder:
             end_utc,
         ]
 
-        for enter, leave in self._inside_intervals(cuts, positions, box):
+        for enter, leave in self._inside_intervals(cuts, positions, extent):
             yield TransitFinder.Transit(
                 TransitFinder.Event.at_time(enter, positions),
                 TransitFinder.Event.at_time(leave, positions)
@@ -128,7 +128,7 @@ class TransitFinder:
             self,
             samples: list[datetime],
             positions: _PositionCache,
-            box: Box
+            extent: Extent
     ) -> list[datetime]:
         roots: list[datetime] = []
 
@@ -136,7 +136,7 @@ class TransitFinder:
             left_lon, left_lat, _ = positions[left_time]
             right_lon, right_lat, _ = positions[right_time]
 
-            for boundary_lat in (box.south, box.north):
+            for boundary_lat in (extent.south, extent.north):
                 left_value = left_lat - boundary_lat
                 right_value = right_lat - boundary_lat
                 if _brackets_root(left_value, right_value):
@@ -150,12 +150,12 @@ class TransitFinder:
                         )
                     ))
 
-            if box.all_longitudes:
+            if extent.all_longitudes:
                 continue
 
             unwrapped_right = left_lon + _angular_difference(right_lon, left_lon)
             low_lon, high_lon = sorted((left_lon, unwrapped_right))
-            for boundary_lon in (box.west, box.east):
+            for boundary_lon in (extent.west, extent.east):
                 first_turn = int((low_lon - boundary_lon) // 360.0) - 1
                 last_turn = int((high_lon - boundary_lon) // 360.0) + 1
                 for turn in range(first_turn, last_turn + 1):
@@ -209,7 +209,7 @@ class TransitFinder:
             self,
             cuts: list[datetime],
             positions: _PositionCache,
-            box: Box,
+            extent: Extent,
     ) -> list[tuple[datetime, datetime]]:
         intervals: list[tuple[datetime, datetime]] = []
         for left, right in itertools.pairwise(cuts):
@@ -217,7 +217,7 @@ class TransitFinder:
                 continue
             middle = left + (right - left) / 2
             lon, lat, _ = positions[middle]
-            if not box.contains(lat, lon):
+            if not extent.contains(lat, lon):
                 continue
             if intervals and left - intervals[-1][1] <= self.time_tolerance * 2:
                 intervals[-1] = intervals[-1][0], right

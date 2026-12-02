@@ -468,9 +468,6 @@ class Grid(HasCells):
                         )
                     return out
 
-                case _:
-                    raise ValueError('invalid data to Grid.reproject')
-
 
 def _do_pixel_area_block(clons, clats, crs):
     area_fn = crs.get_geod().polygon_area_perimeter
