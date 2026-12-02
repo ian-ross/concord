@@ -2,6 +2,7 @@ from datetime import timedelta
 from unittest.mock import Mock
 
 import pytest
+from concord.extent import Extent
 from concord.instruments.transits import (
     TransitFinder,
     _angular_difference,
@@ -9,7 +10,6 @@ from concord.instruments.transits import (
     _PositionCache,
 )
 from concord.time import utc_datetime
-from concord.extent import Extent
 
 
 class FunctionalOrbital:

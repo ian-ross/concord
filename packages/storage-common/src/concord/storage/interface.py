@@ -9,7 +9,6 @@ class Store(ABC):
     @abstractmethod
     def get[T: DataProduct](self, data_product: type[T], **kwargs) -> T:
         """Get a data product from the store."""
-        pass
 
     @abstractmethod
     def available_days(
@@ -20,7 +19,6 @@ class Store(ABC):
             **kwargs
     ) -> DayList:
         """Get a list of days for which a data product is available."""
-        pass
 
 
 class WritableStore(Store):

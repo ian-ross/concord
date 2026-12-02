@@ -10,12 +10,12 @@ from typing import Protocol, Self, overload
 import numpy as np
 import pyresample
 import pyresample.area_config
-import rasterio
 import xarray as xr
 from pyproj import CRS, Transformer
 from pyresample.geometry import AreaDefinition
 from pyresample.image import ImageContainer
 from pyresample.utils import generate_nearest_neighbour_linesample_arrays
+from rasterio.transform import from_bounds
 
 from .bands import BandArray
 from .cache import Cache
@@ -251,7 +251,7 @@ class Grid(HasCells):
         return (dx, 0.0, xmin, 0.0, -dy, ymax)
 
     def rasterio_profile(self, dtype, channels: int) -> dict:
-        transform = rasterio.transform.from_bounds(
+        transform = from_bounds(
             *self.area.area_extent,
             width=self.area.width,
             height=self.area.height

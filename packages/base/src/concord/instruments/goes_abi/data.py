@@ -5,6 +5,7 @@ from dataclasses import dataclass
 from datetime import UTC, date, datetime
 from itertools import chain
 from pathlib import Path
+from typing import cast
 
 import s3fs
 import xarray as xr
@@ -114,13 +115,15 @@ def _list_files(dt: date) -> dict[datetime, GOESFiles]:
     for ch in ['C11', 'C13', 'C14', 'C15']:
         file_prefix = f'OR_ABI-L1b-RadC-M6{ch}'
         files = chain.from_iterable(
-            s3.glob(f'{radc_prefix}/{hr:02d}/{file_prefix}*') for hr in range(24)
+            cast(list[str], s3.glob(f'{radc_prefix}/{hr:02d}/{file_prefix}*'))
+            for hr in range(24)
         )
         radc[ch] = {_goes_scene_start_time(f): f for f in files if f.endswith('.nc')}
 
     mcmipc_prefix = f'noaa-goes19/ABI-L2-MCMIPC/{dt.year}/{yday:03d}'
     mcmipc_files = chain.from_iterable(
-        s3.ls(f'{mcmipc_prefix}/{hr:02d}') for hr in range(24)
+        cast(list[str], s3.ls(f'{mcmipc_prefix}/{hr:02d}'))
+        for hr in range(24)
     )
     mcmipc = {_goes_scene_start_time(f): f for f in mcmipc_files if f.endswith('.nc')}
 

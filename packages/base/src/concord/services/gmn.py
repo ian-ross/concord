@@ -418,6 +418,8 @@ class CameraArchive:
                 ) as archive:
                     for entry in archive:
                         member = entry.pathname
+                        if member is None:
+                            raise ValueError('ZIP member has no pathname')
                         target = (dest_root / member).resolve()
                         try:
                             target.relative_to(dest_root)

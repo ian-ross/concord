@@ -2,8 +2,8 @@ from datetime import datetime
 from pathlib import Path
 
 from concord.extent import Extent
-from concord.utils import tstr
 from concord.products.base import DataProduct
+from concord.utils import tstr
 
 # TODO: Do we need some sort of scene list/time list for this at a daily
 # resolution? We definitely want to be able to determine which days have

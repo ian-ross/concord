@@ -13,8 +13,8 @@ from dataclasses import dataclass
 from datetime import datetime, timedelta
 from enum import Enum
 
-from concord.services.space_track import TLEDatabase
 from concord.extent import Extent
+from concord.services.space_track import TLEDatabase
 
 DEFAULT_SEARCH_STEP = timedelta(seconds=30)
 DEFAULT_TIME_TOLERANCE = timedelta(milliseconds=10)

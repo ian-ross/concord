@@ -4,10 +4,10 @@ import json
 import struct
 import zipfile
 from collections.abc import Iterable, Mapping, Sequence
-from importlib.resources import Anchor, files
+from importlib.resources import files
 from importlib.resources.abc import Traversable
 from pathlib import Path
-from typing import Any
+from typing import Any, cast
 
 import numpy as np
 from concord.grid import LCC_GRID, LONLAT_CRS, Grid, Swath
@@ -137,12 +137,15 @@ def _rasterize_swath_features(
         area.geocentric_resolution(),
         sw.geocentric_resolution(),
     )
-    resampled: np.ndarray = resample_nearest(
-        area,
-        regular_mask,
-        sw,
-        radius_of_influence=radius,
-        fill_value=0,
+    resampled = cast(
+        np.ndarray,
+        resample_nearest(
+            area,
+            regular_mask,
+            sw,
+            radius_of_influence=radius,
+            fill_value=0,
+        ),
     )
     return resampled.astype(bool)
 
@@ -159,10 +162,15 @@ def _project_line(geometry: Mapping[str, Any], transformer: Transformer) -> dict
     }
 
 
-def _read_shapefile_lines(archive: Path | Anchor) -> Iterable[dict[str, Any]]:
+def _read_shapefile_lines(
+    archive: Path | Traversable,
+) -> Iterable[dict[str, Any]]:
     """Read PolyLine records from a vendored shapefile ZIP."""
-    with zipfile.ZipFile(archive) as bundle:
-        name = next(name for name in bundle.namelist() if name.endswith(".shp"))
+    with (
+        archive.open('rb') as archive_file,
+        zipfile.ZipFile(archive_file) as bundle,
+    ):
+        name = next(name for name in bundle.namelist() if name.endswith('.shp'))
         data = memoryview(bundle.read(name))
     offset = 100
     while offset < len(data):
