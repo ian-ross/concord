@@ -1,0 +1,14 @@
+DROP DATABASE concord;
+DROP DATABASE hatchet;
+CREATE DATABASE concord;
+CREATE DATABASE hatchet;
+ALTER DATABASE concord SET TIMEZONE = 'UTC';
+ALTER DATABASE hatchet SET TIMEZONE = 'UTC';
+GRANT ALL ON DATABASE concord TO concord;
+GRANT ALL ON DATABASE hatchet TO hatchet;
+\c hatchet
+GRANT ALL ON SCHEMA PUBLIC TO hatchet;
+\c concord
+GRANT ALL ON SCHEMA PUBLIC TO concord;
+CREATE EXTENSION postgis;
+

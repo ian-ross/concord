@@ -1,0 +1,26 @@
+[storage.api]
+api-url = "http://localhost:7777/api/v1"
+api-token = "@CONCORD_API_TOKEN"
+
+[storage.local]
+file-root = "/data/concord"
+db-host = "localhost"
+db-user = "concord"
+db-password = "@CONCORD_DB_PASSWORD"
+db-database = "concord"
+
+[workflows]
+hatchet-db-host = "localhost"
+hatchet-db-user = "hatchet"
+hatchet-db-password = "@HATCHET_DB_PASSWORD"
+hatchet-db-database = "hatchet"
+
+[services.space_track]
+login = "@SPACETRACK_LOGIN"
+password = "@SPACETRACK_PASSWORD"
+
+[services.laads]
+token = "@LAADS_TOKEN"
+
+[services.gmn]
+token = "@GMN_API_TOKEN"

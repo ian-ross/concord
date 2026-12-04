@@ -8,7 +8,13 @@ authors = [
     { name = "Ian Ross", email = "iross@mit.edu" }
 ]
 dependencies = [
+    "alembic>=1.20.1",
+    "alembic-postgresql-enum>=1.11.1",
+    "alembic-utils>=0.8.8",
     "concord-storage-common",
+    "geoalchemy2>=0.21.0",
+    "psycopg[binary]>=3.3.9",
+    "sqlalchemy>=2.1.9",
 ]
 
 [build-system]

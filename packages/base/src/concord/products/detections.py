@@ -1,18 +1,56 @@
-import numpy as np
+from datetime import datetime
+
+import pandas as pd
+import shapely
 from concord.enums import Platform, Region, Sensor
 from concord.products.base import DataProduct
+from pydantic import BaseModel
 
 
-class Mask(DataProduct):
+class DetectionComponent(BaseModel):
+    # QUESTION: Do we really need the IDs here?
+    component_id: int
+    pixels: list[tuple[int, int]]
+
+
+# TODO: This isn't quite right. For a LEO satellite pass, we need more
+# information to assign pixels to physical locations. I think this means that
+# we need a more general LCC grid class. For LEO passes, we will make a
+# swath-centered grid with a resolution selected based on the sensor.
+
+# TODO: This might also be slightly backwards. If we're storing the detections
+# in Parquet files, this should be a file-backed product, but this makes it
+# look more like a database-backed product.
+
+class DetectionMask(DataProduct):
     platform: Platform
     sensor: Sensor
     region: Region
-    mask: np.ndarray
+    scene_time: datetime
+    mask: list[DetectionComponent]
+
+    def to_dataframe(self) -> pd.DataFrame:
+        """Convert the detection mask to a pandas DataFrame."""
+        rows = []
+        for component in self.mask:
+            for pixel in component.pixels:
+                rows.append({
+                    'component_id': component.component_id,
+                    'pixel_x': pixel[0],
+                    'pixel_y': pixel[1]
+                })
+        return pd.DataFrame(rows)
 
 
-class Outlines(DataProduct):
+class DetectionOutline(BaseModel):
+    # QUESTION: Do we really need the IDs here?
+    component_id: int
+    geometry: shapely.Polygon
+
+
+class DetectionOutlines(DataProduct):
     platform: Platform
     sensor: Sensor
     region: Region
-     # TODO: What's the right type here?
-    outlines: np.ndarray
+    scene_time: datetime
+    outlines: list[DetectionOutline]

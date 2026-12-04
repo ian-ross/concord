@@ -1,7 +1,7 @@
 from datetime import datetime
 from pathlib import Path
 
-from concord.extent import Extent
+from concord.enums import Region
 from concord.products.base import DataProduct
 from concord.utils import tstr
 
@@ -11,13 +11,13 @@ from concord.utils import tstr
 
 class AdvectedTrajectories(DataProduct):
     time: datetime
-    extent: Extent
+    region: Region
 
     @property
     def path(self) -> Path:
         return (
             Path('advected-trajectories') /
-            str(self.extent) /
+            self.region.path_value /
             self.time.strftime('%Y-%m-%d') /
             tstr(self.time, suffix='nc')
         )
@@ -26,7 +26,7 @@ class AdvectedTrajectories(DataProduct):
     def tile_path(self) -> Path:
         return (
             Path('advected-trajectory-tiles') /
-            str(self.extent) /
+            self.region.path_value /
             self.time.strftime('%Y-%m-%d') /
             tstr(self.time, suffix='pmtiles')
         )
