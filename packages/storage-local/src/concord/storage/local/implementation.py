@@ -76,6 +76,9 @@ class Store(interface.Store):
         # Implement logic to find available days for the data product in local storage
         pass
 
+    def retrieve_file(self, path: Path) -> Path:
+        return super().retrieve_file(path)
+
 
 class WritableStore(interface.WritableStore):
     def put(self, data_product: DataProduct, **kwargs) -> None:

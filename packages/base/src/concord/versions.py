@@ -41,6 +41,9 @@ class Versions(RootModel[dict[VersionedComponent, Version]]):
     def __getitem__(self, key: VersionedComponent) -> Version:
         return self.root[key]
 
+    def __setitem__(self, key: VersionedComponent, value: Version) -> None:
+        self.root[key] = value
+
 
 def concord_version() -> Version:
     """Get Concord software version.
