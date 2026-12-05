@@ -29,6 +29,15 @@ target_metadata = concord.storage.local.models.Base.metadata
 migration_config = Config(SystemConfig(Path(os.environ['CONCORD_CONFIG'])))
 
 
+# Exclude PostGIS spatial_ref_sys table from migrations. (Other PostGIS
+# entities are implemented as views, so Alembic normally won't touch them.)
+def include_object(obj, name, type_, reflected, compare_to):
+    if type_ == 'table' and reflected and compare_to is None:
+        if name == 'spatial_ref_sys' and obj.schema in (None, 'public'):
+            return False
+    return True
+
+
 def run_migrations_offline() -> None:
     """Run migrations in 'offline' mode.
 
@@ -45,7 +54,8 @@ def run_migrations_offline() -> None:
         url=migration_config.db_url,
         target_metadata=target_metadata,
         literal_binds=True,
-        dialect_opts={"paramstyle": "named"},
+        dialect_opts={'paramstyle': 'named'},
+        include_object=include_object
     )
 
     with context.begin_transaction():
@@ -66,7 +76,9 @@ def run_migrations_online() -> None:
 
     with connectable.connect() as connection:
         context.configure(
-            connection=connection, target_metadata=target_metadata
+            connection=connection,
+            target_metadata=target_metadata,
+            include_object=include_object
         )
 
         with context.begin_transaction():
