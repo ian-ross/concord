@@ -8,6 +8,7 @@ from concord.storage import interface
 from concord.time import DayList
 from sqlalchemy import create_engine
 from sqlalchemy.engine import URL
+from sqlalchemy.orm import sessionmaker
 
 logger = logging.getLogger(__name__)
 
@@ -55,6 +56,7 @@ class Store(interface.Store):
     def _ensure_db(self):
         try:
             self.engine = create_engine(self.config.db_url)
+            self.session = sessionmaker(self.engine)
             # TODO: Check migrations here.
         except Exception as e:
             logger.error(f'Error connecting to database: {e}')

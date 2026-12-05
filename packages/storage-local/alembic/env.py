@@ -1,11 +1,12 @@
-from logging.config import fileConfig
 import os
+from logging.config import fileConfig
 from pathlib import Path
 
+import alembic_postgresql_enum
 import concord.storage.local.models
-from concord.storage.local.implementation import Config
-from concord.config import SystemConfig
 from alembic import context
+from concord.config import SystemConfig
+from concord.storage.local.implementation import Config
 from sqlalchemy import create_engine, pool
 
 # this is the Alembic Config object, which provides

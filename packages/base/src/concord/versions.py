@@ -1,30 +1,69 @@
 from __future__ import annotations
 
-from pydantic import BaseModel
+from enum import Enum
+import subprocess
+from importlib.metadata import PackageNotFoundError, version
+from pathlib import Path
+
+from pydantic import RootModel
 
 # We could use a semantic version type here, but we want to support different
 # version formats (including SHA256 for Git commit hashes).
 Version = str
 
 
-class Versions(BaseModel):
+class VersionedComponent(str, Enum):
+    """Enum representing versioned components of the system."""
+    SOFTWARE = 'software'
+    GOES_DATA_PREPARATION = 'goes_data_preparation'
+    GOES_ABI_DETECTION_MODEL = 'goes_abi_detection_model'
+    VIIRS_DATA_PREPARATION = 'viirs_data_preparation'
+    VIIRS_DETECTION_MODEL = 'viirs_detection_model'
+    ATTRIBUTION_MODEL = 'attribution_model'
+
+
+class Versions(RootModel[dict[VersionedComponent, Version]]):
     """Pydantic model representing versions of various components."""
-    software: Version
-    goes_data_preparation: Version
-    goes_abi_detection_model: Version
-    viirs_data_preparation: Version
-    viirs_detection_model: Version
-    attribution_model: Version
 
     @classmethod
     def current(cls) -> Versions:
         """Return the current versions of the components."""
-        # TODO: Fill this in — get the actual versions from the software, models, etc.
-        return cls(
-            software='1.0.0',
-            goes_data_preparation='1.0.0',
-            goes_abi_detection_model='1.0.0',
-            viirs_data_preparation='1.0.0',
-            viirs_detection_model='1.0.0',
-            attribution_model='1.0.0',
-        )
+        # TODO: Fill this in — get actual model/algorithm versions.
+        return cls({
+            VersionedComponent.SOFTWARE: concord_version(),
+            VersionedComponent.GOES_DATA_PREPARATION: '1.0.0',
+            VersionedComponent.GOES_ABI_DETECTION_MODEL: '1.0.0',
+            VersionedComponent.VIIRS_DATA_PREPARATION: '1.0.0',
+            VersionedComponent.VIIRS_DETECTION_MODEL: '1.0.0',
+            VersionedComponent.ATTRIBUTION_MODEL: '1.0.0'
+        })
+
+    def __getitem__(self, key: VersionedComponent) -> Version:
+        return self.root[key]
+
+
+def concord_version() -> Version:
+    """Get Concord software version.
+
+    For installed versions, this returns the version from the package metadata.
+    In development versions, it attempts to get the version from Git tags. If
+    neither is available, it returns 'unknown'.
+    """
+
+    # For installed versions.
+    try:
+        return version('concord')
+    except PackageNotFoundError:
+        pass
+
+    # For development versions.
+    try:
+        description = subprocess.check_output(
+            ['git', 'describe', '--tags', '--match', 'v[0-9]*', '--always', '--dirty'],
+            cwd=Path(__file__).parents[4],
+            text=True,
+            stderr=subprocess.DEVNULL,
+        ).strip()
+    except (OSError, subprocess.CalledProcessError):
+        return 'unknown'
+    return description.removeprefix('v')
