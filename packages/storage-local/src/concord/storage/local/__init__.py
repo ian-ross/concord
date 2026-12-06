@@ -1,3 +1,6 @@
-from .implementation import Store
+from .implementation import Store, WritableStore
 
-__all__ = ['Store']
+__all__ = [
+    'Store',
+    'WritableStore'
+]

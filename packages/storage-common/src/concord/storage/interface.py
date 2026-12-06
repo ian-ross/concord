@@ -30,7 +30,7 @@ class Store(ABC):
         """Get a list of days for which a data product is available."""
 
 
-class WritableStore(Store):
+class WritableStore(ABC):
     @abstractmethod
     def put(self, data_product: DataProduct, **kwargs) -> None:
         """Put a data product into the store."""
