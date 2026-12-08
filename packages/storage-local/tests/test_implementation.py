@@ -1,6 +1,7 @@
 from datetime import date
 from typing import cast
 
+import pytest
 from concord.enums import Platform, Region, Sensor
 from concord.products.scene_list import SceneList as SceneListProduct
 from concord.storage.local.implementation import WritableStore
@@ -44,6 +45,29 @@ def test_put_stores_scene_list_with_its_versions():
 
     store.put(product)
     store.put(product.model_copy(update={"day": date(2024, 1, 2)}))
+
+    retrieved = store.get(
+        SceneListProduct,
+        platform=product.platform,
+        sensor=product.sensor,
+        region=product.region,
+        day=product.day,
+    )
+    assert retrieved.platform == product.platform
+    assert retrieved.sensor == product.sensor
+    assert retrieved.region == product.region
+    assert retrieved.day == product.day
+    assert retrieved.scene_times.sequences == product.scene_times.sequences
+    assert retrieved.versions == versions
+
+    with pytest.raises(LookupError, match="No scene list found"):
+        store.get(
+            SceneListProduct,
+            platform=product.platform,
+            sensor=product.sensor,
+            region=product.region,
+            day=date(2024, 1, 3),
+        )
 
     with store.session() as session:
         stored_scene_lists = session.scalars(

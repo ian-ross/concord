@@ -22,9 +22,9 @@ class Store(ABC):
     @abstractmethod
     def available_days(
             self,
-            start: date,
-            end: date,
             data_product: DataProduct,
+            start: date | None = None,
+            end: date | None = None,
             **kwargs
     ) -> DayList:
         """Get a list of days for which a data product is available."""

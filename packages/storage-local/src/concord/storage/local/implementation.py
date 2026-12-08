@@ -13,11 +13,16 @@ from concord.storage.local.models import VersionSet as VersionSetModel
 from concord.storage.local.models.versions import version_set_versions
 from concord.time import DayList
 from concord.versions import Versions
-from sqlalchemy import and_, create_engine, func, or_, select
+from sqlalchemy import and_, create_engine, func, or_, select, Select
 from sqlalchemy.engine import URL
 from sqlalchemy.orm import Session, selectinload, sessionmaker
 
 logger = logging.getLogger(__name__)
+
+
+DB_MODELS: dict = {
+    SceneListProduct: SceneListModel,
+}
 
 
 class Config:
@@ -31,17 +36,14 @@ class Config:
 
     @property
     def db_url(self) -> URL:
-        try:
-            return URL.create(
-                drivername='postgresql',
-                username=self.db_user,
-                password=self.db_password,
-                host=self.db_host,
-                port=self.db_port,
-                database=self.db_database
-            )
-        except Exception as e:
-            raise ValueError(f'Error creating database URL: {e}')
+        return URL.create(
+            drivername='postgresql',
+            username=self.db_user,
+            password=self.db_password,
+            host=self.db_host,
+            port=self.db_port,
+            database=self.db_database
+        )
 
 
 class Store(interface.Store):
@@ -70,18 +72,33 @@ class Store(interface.Store):
             raise
 
     def get[T: DataProduct](self, data_product: type[T], **kwargs) -> T:
-        # Implement logic to retrieve the data product from local storage
-        pass
+        """Get a data product from local storage."""
+
+        db_model = DB_MODELS.get(data_product)
+        if db_model is None:
+            raise TypeError(f'Unsupported data product: {data_product!r}')
+        statement = db_model.get(**kwargs)
+
+        with self.session() as session:
+            db_row = session.scalars(statement).one_or_none()
+            if db_row is None:
+                raise LookupError(f'No {db_model.__name__} found for {kwargs}')
+            return db_row.to_data_product()
 
     def available_days(
             self,
-            start: date,
-            end: date,
             data_product: DataProduct,
+            start: date | None = None,
+            end: date | None = None,
             **kwargs
     ) -> DayList:
-        # Implement logic to find available days for the data product in local storage
-        pass
+        db_model = DB_MODELS.get(data_product)
+        if db_model is None:
+            raise TypeError(f'Unsupported data product: {data_product!r}')
+        statement = cast(Select[date], db_model.available_days(start, end, **kwargs))
+        with self.session() as session:
+            days = session.scalars(statement).all()
+            return DayList(days)
 
     def retrieve_file(self, path: Path) -> Path:
         return super().retrieve_file(path)

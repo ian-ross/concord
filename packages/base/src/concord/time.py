@@ -1,3 +1,6 @@
+from __future__ import annotations
+
+from collections.abc import Sequence
 from dataclasses import dataclass
 from datetime import UTC, date, datetime, timedelta
 from typing import Any, Self
@@ -40,7 +43,7 @@ class TimeSequence:
 class TimeList:
     """A list of datetimes, compressed into sequences of regularly spaced times."""
 
-    def __init__(self, times: list[datetime]):
+    def __init__(self, times: Sequence[datetime]):
         self.sequences: list[TimeSequence] = []
         sorted_times = sorted(times)
         index = 0
@@ -138,7 +141,7 @@ class DaySequence:
 class DayList:
     """A list of dates, compressed into sequences of regularly spaced days."""
 
-    def __init__(self, days: list[date]):
+    def __init__(self, days: Sequence[date]):
         self.sequences: list[DaySequence] = []
         sorted_days = sorted(days)
         index = 0
