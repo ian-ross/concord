@@ -13,7 +13,7 @@ from concord.storage.local.models import VersionSet as VersionSetModel
 from concord.storage.local.models.versions import version_set_versions
 from concord.time import DayList
 from concord.versions import Versions
-from sqlalchemy import and_, create_engine, func, or_, select, Select
+from sqlalchemy import Select, and_, create_engine, func, or_, select
 from sqlalchemy.engine import URL
 from sqlalchemy.orm import Session, selectinload, sessionmaker
 

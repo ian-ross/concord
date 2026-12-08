@@ -13,11 +13,16 @@ from .versions import VersionMixin, VersionSet
 
 
 class SceneList(VersionMixin, Base):
-    """Database model representing a list of scenes."""
+    """Database model representing a list of scenes from a satellite sensor or
+    camera.
+    """
 
     __tablename__ = 'scene_lists'
     __table_args__ = (
-        UniqueConstraint('platform', 'sensor', 'region', 'day', name='uq_scene_lists'),
+        UniqueConstraint(
+            'platform', 'sensor', 'region', 'day',
+            name='uq_scene_lists'
+        ),
     )
 
     id: Mapped[intpk]
@@ -58,7 +63,8 @@ class SceneList(VersionMixin, Base):
                 SceneList.day == day,
             )
             .options(
-                selectinload(SceneList.version_set).selectinload(VersionSet.versions)
+                selectinload(SceneList.version_set)
+                .selectinload(VersionSet.versions)
             )
         )
         return statement
