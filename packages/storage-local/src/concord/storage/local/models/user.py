@@ -1,7 +1,8 @@
 from datetime import datetime
+
 from sqlalchemy import ForeignKey
-from sqlalchemy.sql import false
 from sqlalchemy.orm import Mapped, mapped_column, relationship
+from sqlalchemy.sql import false
 
 from .base import Base, intpk
 

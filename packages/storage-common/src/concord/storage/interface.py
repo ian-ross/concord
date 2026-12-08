@@ -32,6 +32,6 @@ class Store(ABC):
 
 class WritableStore(ABC):
     @abstractmethod
-    def put(self, data_product: DataProduct, **kwargs) -> None:
+    def put(self, data_product: DataProduct) -> None:
         """Put a data product into the store."""
         ...

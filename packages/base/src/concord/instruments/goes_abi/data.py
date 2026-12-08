@@ -10,10 +10,10 @@ from typing import cast
 import s3fs
 import xarray as xr
 from concord.bands import BandArray
+from concord.enums import Platform, Region
 from concord.instruments.goes_abi.grid import ABIGrid
 from concord.time import TimeList
 
-from concord.enums import Platform, Region
 
 def _s3_bucket(platform: Platform) -> str:
     match platform:

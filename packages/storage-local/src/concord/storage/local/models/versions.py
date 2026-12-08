@@ -2,7 +2,7 @@ from datetime import datetime
 
 import concord.versions
 from sqlalchemy import Column, ForeignKey, Table, UniqueConstraint
-from sqlalchemy.orm import Mapped, mapped_column, relationship
+from sqlalchemy.orm import Mapped, declared_attr, mapped_column, relationship
 
 from .base import Base, intpk
 
@@ -49,3 +49,30 @@ class VersionSet(Base):
         back_populates='version_sets',
         passive_deletes=True,
     )
+
+
+class VersionMixin:
+    """Base class for models that are versioned."""
+
+    version_set_id: Mapped[int] = mapped_column(
+        ForeignKey('version_sets.id', ondelete='RESTRICT'),
+        nullable=False,
+    )
+
+    @declared_attr
+    def version_set(cls) -> Mapped[VersionSet]:
+        return relationship(VersionSet)
+
+    @property
+    def versions(self) -> concord.versions.Versions:
+        return concord.versions.Versions({
+            item.component: item.version
+            for item in self.version_set.versions
+        })
+
+    # May need to use this in queries to avoid detached instance errors:
+    #
+    # select(SceneList).options(
+    #     selectinload(SceneList.version_set)
+    #     .selectinload(VersionSet.versions)
+    # )

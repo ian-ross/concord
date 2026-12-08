@@ -36,6 +36,7 @@ def test_time_list_json_round_trip():
                 region=Region.CONCORD_CONUS,
                 day=date(2024, 1, 1),
                 scene_times=scene_times,
+                version_set_id=1,
             )
         )
         session.commit()

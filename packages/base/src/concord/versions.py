@@ -1,7 +1,7 @@
 from __future__ import annotations
 
-from enum import Enum
 import subprocess
+from enum import Enum
 from importlib.metadata import PackageNotFoundError, version
 from pathlib import Path
 

@@ -2,11 +2,11 @@ import os
 from logging.config import fileConfig
 from pathlib import Path
 
-import alembic_postgresql_enum
 import concord.storage.local.models
 from alembic import context
 from concord.config import SystemConfig
 from concord.storage.local.implementation import Config
+from concord.storage.local.models.types import TimeListJSON
 from sqlalchemy import create_engine, pool
 
 # this is the Alembic Config object, which provides
@@ -33,10 +33,19 @@ migration_config = Config(SystemConfig(Path(os.environ['CONCORD_CONFIG'])))
 # Exclude PostGIS spatial_ref_sys table from migrations. (Other PostGIS
 # entities are implemented as views, so Alembic normally won't touch them.)
 def include_object(obj, name, type_, reflected, compare_to):
-    if type_ == 'table' and reflected and compare_to is None:
-        if name == 'spatial_ref_sys' and obj.schema in (None, 'public'):
-            return False
-    return True
+    return not (
+        type_ == 'table' and reflected and compare_to is None and
+        name == 'spatial_ref_sys' and obj.schema in (None, 'public')
+    )
+
+
+def render_item(type_, obj, autogen_context):
+    if type_ == 'type' and isinstance(obj, TimeListJSON):
+        autogen_context.imports.add(
+            'from concord.storage.local.models.types import TimeListJSON'
+        )
+        return "TimeListJSON()"
+    return False
 
 
 def run_migrations_offline() -> None:
@@ -56,7 +65,8 @@ def run_migrations_offline() -> None:
         target_metadata=target_metadata,
         literal_binds=True,
         dialect_opts={'paramstyle': 'named'},
-        include_object=include_object
+        include_object=include_object,
+        render_item=render_item
     )
 
     with context.begin_transaction():
@@ -79,7 +89,8 @@ def run_migrations_online() -> None:
         context.configure(
             connection=connection,
             target_metadata=target_metadata,
-            include_object=include_object
+            include_object=include_object,
+            render_item=render_item
         )
 
         with context.begin_transaction():
