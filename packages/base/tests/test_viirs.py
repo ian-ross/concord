@@ -163,7 +163,7 @@ def test_list_granules_queries_selected_products_and_pairs_sorted_results(
     client.list_granules.side_effect = lambda product, start, end: responses[product]
 
     result = viirs_data.list_granules(
-        "Suomi-NPP", Region.CONUS,
+        "Suomi-NPP", Region.CONCORD_CONUS,
         start, end, tmp_path, transit_finder, client, bands="MI"
     )
 
@@ -171,7 +171,7 @@ def test_list_granules_queries_selected_products_and_pairs_sorted_results(
         (responses["VNP02IMG"][0], responses["VNP03IMG"][0]),
         (responses["VNP02MOD"][0], responses["VNP03MOD"][0]),
     ]
-    transit_finder.assert_called_once_with("Suomi-NPP", start, end, Region.CONUS.extent)
+    transit_finder.assert_called_once_with("Suomi-NPP", start, end, Region.CONCORD_CONUS.extent)
     assert client.list_granules.call_count == 4
     assert {call.args[0] for call in client.list_granules.call_args_list} == set(
         responses
@@ -198,7 +198,7 @@ def test_list_granules_deduplicates_names_and_warns_on_mismatch(
     client.list_granules.side_effect = list_names
 
     result = viirs_data.list_granules(
-        "Suomi-NPP", Region.CONUS,
+        "Suomi-NPP", Region.CONCORD_CONUS,
         start, end, tmp_path, transit_finder, client, bands="M"
     )
 
@@ -227,14 +227,14 @@ def test_list_files_for_date_collects_all_platforms(monkeypatch, tmp_path: Path)
     tles = Mock()
     client = Mock()
 
-    result = viirs_data._list_files(requested, Region.CONUS, tmp_path, tles, client)
+    result = viirs_data._list_files(requested, Region.CONCORD_CONUS, tmp_path, tles, client)
 
     assert len(result) == 3
     assert {item.platform for item in result.values()} == set(viirs_data.PLATFORMS)
     assert list_granules.call_count == 3
     for call in list_granules.call_args_list:
         assert call.kwargs == {"bands": "MI"}
-        assert call.args[1] == Region.CONUS
+        assert call.args[1] == Region.CONCORD_CONUS
         assert call.args[2] == utc_datetime(2026, 1, 2)
         assert call.args[3] == utc_datetime(2026, 1, 3)
         assert call.args[4] == tmp_path
@@ -257,10 +257,10 @@ def test_list_files_writes_then_reads_json_cache(tmp_path: Path, monkeypatch):
     tles = Mock()
     client = Mock()
 
-    first = viirs_data.list_files(date(2026, 1, 2), Region.CONUS, data_dir, tles, client)
+    first = viirs_data.list_files(date(2026, 1, 2), Region.CONCORD_CONUS, data_dir, tles, client)
     list_remote.return_value = {}
-    second = viirs_data.list_files(date(2026, 1, 2), Region.CONUS, data_dir, tles, client)
+    second = viirs_data.list_files(date(2026, 1, 2), Region.CONCORD_CONUS, data_dir, tles, client)
 
     assert first == expected
     assert second == expected
-    list_remote.assert_called_once_with(date(2026, 1, 2), Region.CONUS, data_dir, tles, client)
+    list_remote.assert_called_once_with(date(2026, 1, 2), Region.CONCORD_CONUS, data_dir, tles, client)

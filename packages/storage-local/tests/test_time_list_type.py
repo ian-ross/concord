@@ -33,7 +33,7 @@ def test_time_list_json_round_trip():
             SceneList(
                 platform=Platform.GOES_19,
                 sensor=Sensor.ABI,
-                region=Region.CONUS,
+                region=Region.CONCORD_CONUS,
                 day=date(2024, 1, 1),
                 scene_times=scene_times,
             )

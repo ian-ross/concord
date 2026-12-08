@@ -1,4 +1,5 @@
 from datetime import datetime
+from pathlib import Path
 
 import pandas as pd
 import shapely
@@ -41,6 +42,16 @@ class DetectionMask(DataProduct):
                 })
         return pd.DataFrame(rows)
 
+    @property
+    def path(self) -> Path:
+        return (
+            Path('detection-masks') /
+            self.platform.path_value /
+            self.sensor.path_value /
+            self.region.path_value /
+            self.scene_time.strftime('%Y-%m-%d') /
+            f"{self.scene_time.strftime('%H%M%S')}.parquet"
+        )
 
 class DetectionOutline(BaseModel):
     # QUESTION: Do we really need the IDs here?

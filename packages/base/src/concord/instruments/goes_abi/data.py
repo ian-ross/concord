@@ -13,6 +13,36 @@ from concord.bands import BandArray
 from concord.instruments.goes_abi.grid import ABIGrid
 from concord.time import TimeList
 
+from concord.enums import Platform, Region
+
+def _s3_bucket(platform: Platform) -> str:
+    match platform:
+        case Platform.GOES_19:
+            return 'noaa-goes19'
+        case Platform.GOES_18:
+            return 'noaa-goes18'
+        case _:
+            raise ValueError(f'Unsupported platform: {platform}')
+
+
+def list_scenes(platform: Platform, region: Region, day: date) -> TimeList:
+    if platform != Platform.GOES_19:
+        raise ValueError(f'Unsupported platform: {platform}')
+    if region not in (Region.GOES_ABI_CONUS, Region.GOES_ABI_FULL_DISK):
+        raise ValueError(f'Unsupported region: {region}')
+
+    yday = day.toordinal() - date(day.year, 1, 1).toordinal() + 1
+
+    var_name = 'RadC' if region == Region.GOES_ABI_CONUS else 'RadF'
+    rad_prefix = f'{_s3_bucket(platform)}/ABI-L1b-{var_name}/{day.year}/{yday:03d}'
+    file_prefix = f'OR_ABI-L1b-{var_name}-M6C11'
+    files = chain.from_iterable(
+        s3.glob(f'{rad_prefix}/{hr:02d}/{file_prefix}*') for hr in range(24)
+    )
+    scene_times = [_goes_scene_start_time(f) for f in files if f.endswith('.nc')]
+
+    return TimeList(scene_times)
+
 
 @dataclass
 class GOESFiles:
@@ -60,46 +90,11 @@ class GOESFiles:
 s3 = s3fs.S3FileSystem(anon=True)
 
 
-@dataclass
-class SceneList:
-    platform: str
-    instrument: str
-    region: str
-    scene_times: TimeList
-
-    def __len__(self):
-        return len(self.scene_times)
-
-    def __iter__(self):
-        yield from self.scene_times
-
-
 def _goes_scene_start_time(fname: str) -> datetime:
     """Extract the start time from a GOES filename."""
     parts = fname.split('/')[-1].split('_')
     start = next(part for part in parts if part.startswith('s'))
     return datetime.strptime(start[1:14], '%Y%j%H%M%S').replace(tzinfo=UTC)
-
-
-# def _list_scenes(platform: str, region: str, dt: date) -> SceneList:
-#     yday = dt.toordinal() - date(dt.year, 1, 1).toordinal() + 1
-
-#     radc_prefix = f'noaa-goes19/ABI-L1b-RadC/{dt.year}/{yday:03d}'
-#     file_prefix = 'OR_ABI-L1b-RadC-M6C11'
-#     files = chain.from_iterable(
-#         s3.glob(f'{radc_prefix}/{hr:02d}/{file_prefix}*') for hr in range(24)
-#     )
-#     file_list = list(files)
-#     print(sorted(file_list))
-#     print(f'Found {len(file_list)} files for {platform} {region} on {dt}')
-#     scene_times = [_goes_scene_start_time(f) for f in file_list if f.endswith('.nc')]
-
-#     return SceneList(
-#         platform=platform,
-#         instrument='goes_abi',
-#         region=region,
-#         scene_times=TimeList(scene_times)
-#     )
 
 
 def _list_files(dt: date) -> dict[datetime, GOESFiles]:
