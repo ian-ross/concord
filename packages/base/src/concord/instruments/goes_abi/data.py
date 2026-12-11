@@ -12,7 +12,43 @@ import xarray as xr
 from concord.bands import BandArray
 from concord.enums import Platform, Region
 from concord.instruments.goes_abi.grid import ABIGrid
+from concord.products.detections import DetectionMask, DetectionOutlines
+from concord.products.scene_list import SceneList
 from concord.time import TimeList
+from pydantic import BaseModel
+
+
+class PipelineInput(BaseModel):
+    tmp_dir: Path
+    platform: Platform
+    scene_time: datetime
+    conus_scene_times: SceneList
+    full_disk_scene_times: SceneList
+
+
+class PipelineOutput(BaseModel):
+    """Output of the GOES ABI processing pipeline."""
+    composites: dict[str, Path]
+    detection_mask: DetectionMask
+    detection_outlines: DetectionOutlines
+
+
+def pipeline(input: PipelineInput) -> PipelineOutput:
+    # 1. Identify the GOES ABI scenes to use for the given scene time.
+
+    # 2. Download the necessary GOES ABI files from S3.
+
+    # 3. Produce composites.
+
+    # 4. Blend and reproject data.
+
+    # 5. Run detection model.
+
+    # 6. Create outlines.
+
+    return PipelineOutput(
+        composites={}
+    )
 
 
 def _s3_bucket(platform: Platform) -> str:

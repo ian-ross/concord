@@ -22,10 +22,10 @@ async def lifespan() -> AsyncGenerator[Lifespan, None]:
     store: Store | None = None
     match store_type:
         case 'local':
-            from concord.storage.local import Store as LocalStore
+            from concord.storage.local import WritableStore as LocalStore
             store = LocalStore(config)
         # case 'api':
-        #     from concord.storage.api import Store as APIStore
+        #     from concord.storage.api import WritableStore as APIStore
         #     store = APIStore(config)
         case _:
             raise RuntimeError(f"Unknown store type: {store_type}")

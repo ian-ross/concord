@@ -1,3 +1,5 @@
+tmp-dir = "/data/concord-scratch"
+
 [storage.api]
 api-url = "http://localhost:7777/api/v1"
 api-token = "@CONCORD_API_TOKEN"

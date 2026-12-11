@@ -6,3 +6,6 @@ hatchet-stop:
 
 db-reset:
   psql -U postgres -f scripts/reset-dev-db
+
+worker:
+  uv run --package concord-worker concord-worker

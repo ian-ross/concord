@@ -2,9 +2,10 @@ from datetime import datetime
 from pathlib import Path
 
 import pandas as pd
-import shapely
+from shapely import Polygon
 from concord.enums import Platform, Region, Sensor
 from concord.products.base import DataProduct
+from concord.types import GeoJSON
 from pydantic import BaseModel
 
 
@@ -57,10 +58,11 @@ class DetectionMask(DataProduct):
             f"{self.scene_time.strftime('%H%M%S')}.parquet"
         )
 
+
 class DetectionOutline(BaseModel):
     # QUESTION: Do we really need the IDs here?
     component_id: int
-    geometry: shapely.Polygon
+    geometry: GeoJSON[Polygon]
 
 
 class DetectionOutlines(DataProduct):
