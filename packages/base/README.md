@@ -1,9 +1,43 @@
 # Concord base science package
 
+## System configuration
+
+`SystemConfig` is a Pydantic model whose nested models match the tables in
+`local-config.toml`. TOML keys keep their hyphenated spelling through Pydantic
+aliases, while Python code uses snake case attributes.
+
+```python
+from pathlib import Path
+
+from concord.config import SystemConfig
+
+config = SystemConfig.from_toml(Path("local-config.toml"))
+
+assert config.tmp_dir == Path("/data/concord-scratch")
+assert config.storage.api.api_url == "http://localhost:7777/api/v1"
+assert config.storage.local.db_port == 5432
+assert config.workflows.hatchet_db_host == "localhost"
+```
+
+A value beginning with `@` comes from an environment variable. A value
+beginning with `@@` produces a literal leading `@`. Pydantic validates the
+resolved values and rejects unknown keys.
+
+Because `SystemConfig` inherits from `BaseModel`, another Pydantic model can
+use it directly:
+
+```python
+from pydantic import BaseModel
 
 
+class Lifespan(BaseModel):
+    config: SystemConfig
 
-# External services
+
+lifespan = Lifespan(config=config)
+```
+
+## External services
 
 The `concord.services` package provides clients for three external data
 services.

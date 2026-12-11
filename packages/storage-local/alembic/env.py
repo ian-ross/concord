@@ -5,7 +5,6 @@ from pathlib import Path
 import concord.storage.local.models
 from alembic import context
 from concord.config import SystemConfig
-from concord.storage.local.implementation import Config
 from concord.storage.local.models.types import TimeListJSON
 from sqlalchemy import create_engine, pool
 
@@ -27,7 +26,9 @@ target_metadata = concord.storage.local.models.Base.metadata
 # Read system configuration from configuration file whose path is given in the
 # CONCORD_CONFIG environment variable and use it to construct a local storage
 # configuration that can be used to build a database URL.
-migration_config = Config(SystemConfig(Path(os.environ['CONCORD_CONFIG'])))
+migration_config = SystemConfig.from_toml(
+    Path(os.environ['CONCORD_CONFIG'])
+)
 
 
 # Exclude PostGIS spatial_ref_sys table from migrations. (Other PostGIS
@@ -61,7 +62,7 @@ def run_migrations_offline() -> None:
 
     """
     context.configure(
-        url=migration_config.db_url,
+        url=migration_config.storage.local.db_url,
         target_metadata=target_metadata,
         literal_binds=True,
         dialect_opts={'paramstyle': 'named'},
@@ -81,7 +82,7 @@ def run_migrations_online() -> None:
 
     """
     connectable = create_engine(
-        migration_config.db_url,
+        migration_config.storage.local.db_url,
         poolclass=pool.NullPool
     )
 

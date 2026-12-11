@@ -19,7 +19,7 @@ def parse_geometry(value: Any) -> Any:
     return value
 
 
-def validate_geometry(value: T) -> T:
+def validate_geometry[T: BaseGeometry](value: T) -> T:
     if not value.is_valid:
         raise ValueError('Invalid geometry')
     return value

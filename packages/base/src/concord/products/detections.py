@@ -2,11 +2,11 @@ from datetime import datetime
 from pathlib import Path
 
 import pandas as pd
-from shapely import Polygon
 from concord.enums import Platform, Region, Sensor
 from concord.products.base import DataProduct
 from concord.types import GeoJSON
 from pydantic import BaseModel
+from shapely import Polygon
 
 
 class DetectionComponent(BaseModel):

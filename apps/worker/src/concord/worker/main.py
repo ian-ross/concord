@@ -6,19 +6,18 @@ from concord.config import SystemConfig
 from concord.storage.interface import Store
 from concord.workflows import Lifespan, build_scene_list
 from hatchet_sdk import Hatchet
-from pydantic import BaseModel
 
 
 async def lifespan() -> AsyncGenerator[Lifespan, None]:
-    config_path_str = os.environ.get('CONCORD_CONFIG_PATH')
+    config_path_str = os.environ.get('CONCORD_CONFIG')
     if config_path_str is None:
-        raise RuntimeError("CONCORD_CONFIG_PATH environment variable is not set.")
+        raise RuntimeError("CONCORD_CONFIG environment variable is not set.")
     store_type = os.environ.get('CONCORD_STORE_TYPE')
     if store_type is None:
         raise RuntimeError("CONCORD_STORE_TYPE environment variable is not set.")
 
     config_path = Path(config_path_str)
-    config = SystemConfig(config_path)
+    config = SystemConfig.from_toml(config_path)
     store: Store | None = None
     match store_type:
         case 'local':

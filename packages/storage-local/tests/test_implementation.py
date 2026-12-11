@@ -3,6 +3,7 @@ from pathlib import Path
 from typing import cast
 
 import pytest
+from concord.config import SystemConfig
 from concord.enums import Platform, Region, Sensor
 from concord.products.scene_list import SceneList as SceneListProduct
 from concord.storage.local.implementation import Store, WritableStore
@@ -15,6 +16,52 @@ from concord.time import TimeList, utc_datetime
 from concord.versions import VersionedComponent, Versions
 from sqlalchemy import Table, create_engine, func, select
 from sqlalchemy.orm import selectinload, sessionmaker
+
+
+def make_system_config(file_root: Path) -> SystemConfig:
+    return SystemConfig(
+        tmp_dir=file_root.parent / "tmp",
+        storage={
+            "api": {
+                "api_url": "http://localhost:7777/api/v1",
+                "api_token": "api-secret",
+            },
+            "local": {
+                "file_root": file_root,
+                "db_host": "database.example.com",
+                "db_port": 5433,
+                "db_user": "database-user",
+                "db_password": "database-secret",
+                "db_database": "database-name",
+            },
+        },
+        workflows={"hatchet_db_password": "hatchet-secret"},
+        services={
+            "space_track": {
+                "login": "iross@mit.edu",
+                "password": "space-track-secret",
+            },
+            "laads": {"token": "laads-secret"},
+            "gmn": {"token": "gmn-secret"},
+        },
+    )
+
+
+def test_store_uses_system_config_directly(
+    tmp_path: Path,
+    monkeypatch: pytest.MonkeyPatch,
+):
+    config = make_system_config(tmp_path / "store")
+    monkeypatch.setattr(Store, "_ensure_db", lambda self: None)
+
+    store = Store(config)
+
+    assert store.config is config
+    assert store.file_root == config.storage.local.file_root
+    assert store.config.storage.local.db_url.render_as_string(hide_password=False) == (
+        "postgresql://database-user:database-secret@"
+        "database.example.com:5433/database-name"
+    )
 
 
 def test_put_stores_scene_list_with_its_versions():

@@ -2,22 +2,24 @@ from pathlib import Path
 
 import pytest
 from concord.config import SystemConfig
+from pydantic import BaseModel, ValidationError
 
 
 @pytest.fixture
 def config_file(tmp_path: Path, monkeypatch: pytest.MonkeyPatch) -> Path:
     monkeypatch.setenv("CONCORD_API_TOKEN", "default-api-secret")
     monkeypatch.setenv("DB_PASSWORD", "default-database-secret")
+    monkeypatch.setenv("HATCHET_DB_PASSWORD", "default-hatchet-secret")
     monkeypatch.setenv("SPACE_TRACK_PASSWORD", "default-space-track-secret")
 
     path = tmp_path / "concord.toml"
     path.write_text(
         """
+tmp-dir = "/data/concord-scratch"
+
 [storage.api]
 api-url = "https://concord.mit.edu/api/v1"
 api-token = "@CONCORD_API_TOKEN"
-literal-at = "@@abc123"
-escaped-token = "@@CONCORD_API_TOKEN"
 
 [storage.local]
 file-root = "/data/concord"
@@ -25,66 +27,51 @@ db-host = "localhost"
 db-port = 5432
 db-password = "@DB_PASSWORD"
 
+[workflows]
+hatchet-db-password = "@HATCHET_DB_PASSWORD"
+
 [services.space_track]
 login = "iross@mit.edu"
 password = "@SPACE_TRACK_PASSWORD"
+
+[services.laads]
+token = "@@abc123"
+
+[services.gmn]
+token = "@@CONCORD_API_TOKEN"
 """.strip()
     )
     return path
 
 
-def test_get_returns_nested_configuration_values(config_file: Path):
-    config = SystemConfig(config_file=config_file)
+def test_toml_data_is_parsed_into_typed_nested_models(config_file: Path):
+    config = SystemConfig.from_toml(config_file)
 
-    assert config.get("storage.api.api-url") == "https://concord.mit.edu/api/v1"
-    assert config.get("storage.local.file-root") == "/data/concord"
-    assert config.get("services.space_track.login") == "iross@mit.edu"
-
-
-@pytest.mark.parametrize(
-    "key",
-    ["storage", "storage.api", "storage.local.db-port"],
-)
-def test_get_rejects_non_string_values(config_file: Path, key: str):
-    config = SystemConfig(config_file=config_file)
-
-    with pytest.raises(TypeError) as error:
-        config.get(key)
-
-    assert str(error.value) == f"Config value for {key} is not a string"
+    assert config.tmp_dir == Path("/data/concord-scratch")
+    assert config.storage.api.api_url == "https://concord.mit.edu/api/v1"
+    assert config.storage.local.file_root == Path("/data/concord")
+    assert config.storage.local.db_port == 5432
+    assert config.workflows.hatchet_db_host == "localhost"
+    assert config.services.space_track.login == "iross@mit.edu"
 
 
-def test_get_returns_default_for_missing_keys_and_invalid_paths(config_file: Path):
-    config = SystemConfig(config_file=config_file)
-    default = object()
-
-    assert config.get("storage.missing", default) is default
-    assert config.get("storage.api.api-url.path", default) is default
-    assert config.get("missing", default) is default
-
-
-@pytest.mark.parametrize(
-    "key",
-    ["storage.missing", "storage.api.api-url.path", "missing"],
-)
-def test_get_raises_for_missing_keys_without_a_default(
-    config_file: Path, key: str
+def test_repository_local_config_matches_the_model(
+    monkeypatch: pytest.MonkeyPatch,
 ):
-    config = SystemConfig(config_file=config_file)
+    monkeypatch.setenv("CONCORD_API_TOKEN", "api-secret")
+    monkeypatch.setenv("CONCORD_DB_PASSWORD", "database-secret")
+    monkeypatch.setenv("HATCHET_DB_PASSWORD", "hatchet-secret")
+    monkeypatch.setenv("SPACETRACK_LOGIN", "iross@mit.edu")
+    monkeypatch.setenv("SPACETRACK_PASSWORD", "space-track-secret")
+    monkeypatch.setenv("LAADS_TOKEN", "laads-secret")
+    monkeypatch.setenv("GMN_API_TOKEN", "gmn-secret")
+    local_config = Path(__file__).parents[3] / "local-config.toml"
 
-    with pytest.raises(KeyError) as error:
-        config.get(key)
+    config = SystemConfig.from_toml(local_config)
 
-    assert error.value.args == (key,)
-
-
-def test_get_raises_when_default_is_explicitly_none(config_file: Path):
-    config = SystemConfig(config_file=config_file)
-
-    with pytest.raises(KeyError) as error:
-        config.get("missing", None)
-
-    assert error.value.args == ("missing",)
+    assert config.storage.local.db_user == "concord"
+    assert config.workflows.hatchet_db_database == "hatchet"
+    assert config.services.gmn.token == "gmn-secret"
 
 
 def test_environment_references_are_replaced_at_any_table_depth(
@@ -96,9 +83,9 @@ def test_environment_references_are_replaced_at_any_table_depth(
 
     config = SystemConfig(config_file=config_file)
 
-    assert config.get("storage.api.api-token") == "api-secret"
-    assert config.get("storage.local.db-password") == "database-secret"
-    assert config.get("services.space_track.password") == "space-track-secret"
+    assert config.storage.api.api_token == "api-secret"
+    assert config.storage.local.db_password == "database-secret"
+    assert config.services.space_track.password == "space-track-secret"
 
 
 def test_doubled_at_sign_escapes_environment_references(
@@ -108,8 +95,8 @@ def test_doubled_at_sign_escapes_environment_references(
 
     config = SystemConfig(config_file=config_file)
 
-    assert config.get("storage.api.literal-at") == "@abc123"
-    assert config.get("storage.api.escaped-token") == "@CONCORD_API_TOKEN"
+    assert config.services.laads.token == "@abc123"
+    assert config.services.gmn.token == "@CONCORD_API_TOKEN"
 
 
 def test_missing_environment_references_raise_an_error(
@@ -130,24 +117,55 @@ def test_configuration_data_can_be_passed_directly(
 ):
     monkeypatch.setenv("API_TOKEN", "api-secret")
     config_data = {
+        "tmp-dir": "/tmp/concord",
         "storage": {
             "api": {
                 "api-url": "https://concord.mit.edu/api/v1",
                 "api-token": "@API_TOKEN",
-                "literal-at": "@@local-token",
-            }
-        }
+            },
+            "local": {
+                "file-root": "/data/concord",
+                "db-password": "database-secret",
+            },
+        },
+        "workflows": {"hatchet-db-password": "hatchet-secret"},
+        "services": {
+            "space_track": {
+                "login": "iross@mit.edu",
+                "password": "space-track-secret",
+            },
+            "laads": {"token": "@@local-token"},
+            "gmn": {"token": "gmn-secret"},
+        },
     }
 
     config = SystemConfig(config_data=config_data)
 
-    assert config.get("storage.api.api-url") == "https://concord.mit.edu/api/v1"
-    assert config.get("storage.api.api-token") == "api-secret"
-    assert config.get("storage.api.literal-at") == "@local-token"
+    assert config.storage.api.api_url == "https://concord.mit.edu/api/v1"
+    assert config.storage.api.api_token == "api-secret"
+    assert config.services.laads.token == "@local-token"
+
+
+def test_system_config_is_a_pydantic_model(config_file: Path):
+    class LifespanData(BaseModel):
+        config: SystemConfig
+
+    config = SystemConfig.from_toml(config_file)
+    lifespan = LifespanData(config=config)
+    restored = LifespanData.model_validate(lifespan.model_dump())
+
+    assert restored.config.model_dump() == config.model_dump()
+    assert restored.config.storage.local.db_port == 5432
+
+
+def test_unknown_configuration_keys_are_rejected(config_file: Path):
+    config_data = SystemConfig.from_toml(config_file).config_data
+    config_data["storage"]["local"]["db-potr"] = 5432
+
+    with pytest.raises(ValidationError, match="db-potr"):
+        SystemConfig(**config_data)
 
 
 def test_file_or_data_is_required():
-    with pytest.raises(
-        ValueError, match="Either config_file or config_data must be provided"
-    ):
+    with pytest.raises(ValueError, match="Configuration data is required"):
         SystemConfig()

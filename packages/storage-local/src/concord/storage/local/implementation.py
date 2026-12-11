@@ -15,7 +15,6 @@ from concord.storage.local.models.versions import version_set_versions
 from concord.time import DayList
 from concord.versions import Versions
 from sqlalchemy import Select, and_, create_engine, func, or_, select
-from sqlalchemy.engine import URL
 from sqlalchemy.orm import Session, selectinload, sessionmaker
 
 logger = logging.getLogger(__name__)
@@ -26,33 +25,12 @@ DB_MODELS: dict = {
 }
 
 
-class Config:
-    def __init__(self, config: SystemConfig):
-        self.file_root = Path(config.get('storage.local.file-root'))
-        self.db_user = config.get('storage.local.db-user', 'concord')
-        self.db_password = config.get('storage.local.db-password')
-        self.db_host = config.get('storage.local.db-host', 'localhost')
-        self.db_port = int(config.get('storage.local.db-port', 5432))
-        self.db_database = config.get('storage.local.db-database', 'concord')
-
-    @property
-    def db_url(self) -> URL:
-        return URL.create(
-            drivername='postgresql',
-            username=self.db_user,
-            password=self.db_password,
-            host=self.db_host,
-            port=self.db_port,
-            database=self.db_database
-        )
-
-
 class Store(interface.Store):
     """Local storage implementation of the Store interface."""
 
     def __init__(self, config: SystemConfig):
-        self.config = Config(config)
-        self.file_root = self.config.file_root
+        self.config = config
+        self.file_root = config.storage.local.file_root
         self._ensure_file_root()
         self._ensure_db()
 
@@ -65,7 +43,7 @@ class Store(interface.Store):
 
     def _ensure_db(self):
         try:
-            self.engine = create_engine(self.config.db_url)
+            self.engine = create_engine(self.config.storage.local.db_url)
             self.session = sessionmaker(self.engine)
             # TODO: Check migrations here.
         except Exception as e:

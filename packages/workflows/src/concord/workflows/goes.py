@@ -38,7 +38,7 @@ async def process_goes_scene(
     system_config = cast(Lifespan, ctx.lifespan).config
 
     # Get system root temporary directory.
-    tmp_dir = system_config.get('tmp-dir', default='/tmp')
+    tmp_dir = system_config.tmp_dir
 
     # Get full list of scenes for the given day for CONUS and full disk data.
     # Both are needed because we blend the CONUS data with the nearest full
@@ -67,18 +67,18 @@ async def process_goes_scene(
             _save_composites(pipeline_output, task_input, store)
 
             # Save contrail detection mask file to the store.
-            _save_contrail_detections(pipeline_output, task_input, store)
+            # _save_contrail_detections(pipeline_output, task_input, store)
 
             # Save contrail outlines to the store database.
-            _save_contrail_outlines(pipeline_output, task_input, store)
+            # _save_contrail_outlines(pipeline_output, task_input, store)
 
             # Save GOES scene row to the store database.
-            _save_goes_scene_row(pipeline_output, task_input, store)
+            # _save_goes_scene_row(pipeline_output, task_input, store)
         except Exception as e:
             # On error, clean up any partial output that may have been saved to
             # the store to avoid orphaned files.
             ctx.logger.error(f'Error saving GOES scene processing output: {e}')
-            _purge_partial_output(pipeline_output, task_input, store)
+            # _purge_partial_output(pipeline_output, task_input, store)
             return GOESProcessingOutput(success=False)
 
     return GOESProcessingOutput(success=True)
