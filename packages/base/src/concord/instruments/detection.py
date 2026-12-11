@@ -138,3 +138,33 @@ def _crop(output: Tensor, padding: Padding) -> Tensor:
     bottom = -padding.bottom if padding.bottom else None
     right = -padding.right if padding.right else None
     return output[..., padding.top:bottom, padding.left:right]
+
+
+
+# SKETCH: Resampling VIIRS L1B data to a Lambert Conformal Conic grid.
+#
+# from satpy import Scene
+# from satpy.dataset import DataQuery
+#
+# bands = [
+#     DataQuery(name=name, calibration="brightness_temperature")
+#     for name in ("M14", "M15", "M16")
+# ]
+#
+# scene = Scene(
+#     reader="viirs_l1b",
+#     filenames=[
+#         str(files.data),
+#         str(files.navigation),
+#     ],
+# )
+# scene.load(bands)
+#
+# lcc_scene = scene.resample(
+#     FINE_LCC_GRID.area,
+#     resampler="ewa",
+# )
+#
+# m14 = lcc_scene["M14"].compute().values
+# m15 = lcc_scene["M15"].compute().values
+# m16 = lcc_scene["M16"].compute().values

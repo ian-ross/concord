@@ -60,7 +60,7 @@ def test_put_stores_scene_list_with_its_versions():
     assert retrieved.scene_times.sequences == product.scene_times.sequences
     assert retrieved.versions == versions
 
-    with pytest.raises(LookupError, match="No scene list found"):
+    with pytest.raises(LookupError, match="No SceneList found for "):
         store.get(
             SceneListProduct,
             platform=product.platform,

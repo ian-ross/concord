@@ -9,7 +9,11 @@ from pydantic import BaseModel
 
 
 class DetectionComponent(BaseModel):
-    # QUESTION: Do we really need the IDs here?
+    # QUESTION: Do we really need the IDs here? ANSWER: I think so, yes,
+    # because we're going to be using them in attributions, timelines, etc. The
+    # containing DetectionMask product will need a method to return a canonical
+    # unique ID for each DetectionComponent, based on the platform, sensor,
+    # region, scene_time, and component_id.
     component_id: int
     pixels: list[tuple[int, int]]
 

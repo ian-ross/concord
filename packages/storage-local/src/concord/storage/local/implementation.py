@@ -1,6 +1,7 @@
 import logging
 from datetime import UTC, date, datetime
 from pathlib import Path
+import shutil
 from typing import cast
 
 from concord.config import SystemConfig
@@ -100,8 +101,12 @@ class Store(interface.Store):
             days = session.scalars(statement).all()
             return DayList(days)
 
-    def retrieve_file(self, path: Path) -> Path:
-        return super().retrieve_file(path)
+    def retrieve_file(self, store_path: Path, local_path: Path) -> None:
+        store_path = self.file_root / store_path
+        if not store_path.exists():
+            raise FileNotFoundError(f'Store path {store_path} does not exist')
+        local_path.parent.mkdir(parents=True, exist_ok=True)
+        shutil.copyfile(store_path, local_path)
 
 
 class WritableStore(interface.WritableStore, Store):
@@ -125,6 +130,14 @@ class WritableStore(interface.WritableStore, Store):
                 version_set=version_set,
             )
             session.add(scene_list)
+
+    def save_file(self, local_path: Path, store_path: Path) -> None:
+        """Save a local file to the store at a particular store path."""
+        if not local_path.exists():
+            raise FileNotFoundError(f'Local path {local_path} does not exist')
+        abs_store_path = self.file_root / store_path
+        store_path.parent.mkdir(parents=True, exist_ok=True)
+        shutil.copyfile(local_path, abs_store_path)
 
     def ensure_version(self, version: Versions | None = None) -> VersionSetModel:
         with self.session() as session:

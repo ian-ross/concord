@@ -12,6 +12,11 @@ dependencies = [
     "concord-api",
     "concord-base",
     "concord-storage-api",
+    "concord-storage-common",
+    "concord-storage-local",
+    "concord-workflows",
+    "hatchet-sdk>=2.0.3",
+    "pydantic>=2.14.4",
 ]
 
 [project.scripts]
@@ -24,3 +29,8 @@ build-backend = "uv_build"
 [tool.uv.build-backend]
 module-name = "concord"
 namespace = true
+
+[tool.uv.sources]
+concord-workflows = { workspace = true }
+concord-storage-common = { workspace = true }
+concord-storage-local = { workspace = true }

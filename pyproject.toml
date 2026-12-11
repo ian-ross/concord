@@ -12,6 +12,7 @@ authors = [
 dev = [
     "pyright>=1.1.414",
     "pytest>=9.2.0",
+    "pytest-cov>=7.1.0",
     "ruff>=0.17.6",
 ]
 
@@ -29,11 +30,11 @@ torch = [{ index = "pytorch-cu130" }]
 torchvision = [{ index = "pytorch-cu130" }]
 concord-api = { workspace = true }
 concord-base = { workspace = true }
-concord-workflows = { workspace = true }
 concord-storage-common = { workspace = true }
 concord-storage-api = { workspace = true }
 concord-storage-local = { workspace = true }
 concord-toolkit = { workspace = true }
+concord-workflows = { workspace = true }
 
 [tool.ruff.lint]
 extend-select = ["DTZ"]

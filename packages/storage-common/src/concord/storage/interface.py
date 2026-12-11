@@ -16,8 +16,8 @@ class Store(ABC):
     # local store can either copy files into a local cache, make symlinks in a
     # cache, or just return the original file path.
     @abstractmethod
-    def retrieve_file(self, path: Path) -> Path:
-        """Retrieve a file from the store and return its local path."""
+    def retrieve_file(self, store_path: Path, local_path: Path) -> None:
+        """Retrieve a file from the store to a selected local path."""
 
     @abstractmethod
     def available_days(
@@ -35,3 +35,7 @@ class WritableStore(ABC):
     def put(self, data_product: DataProduct) -> None:
         """Put a data product into the store."""
         ...
+
+    @abstractmethod
+    def save_file(self, local_path: Path, store_path: Path) -> None:
+        """Save a local file to the store at a particular store path."""
