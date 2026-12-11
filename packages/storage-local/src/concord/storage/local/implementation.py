@@ -1,7 +1,7 @@
 import logging
+import shutil
 from datetime import UTC, date, datetime
 from pathlib import Path
-import shutil
 from typing import cast
 
 from concord.config import SystemConfig
@@ -136,7 +136,7 @@ class WritableStore(interface.WritableStore, Store):
         if not local_path.exists():
             raise FileNotFoundError(f'Local path {local_path} does not exist')
         abs_store_path = self.file_root / store_path
-        store_path.parent.mkdir(parents=True, exist_ok=True)
+        abs_store_path.parent.mkdir(parents=True, exist_ok=True)
         shutil.copyfile(local_path, abs_store_path)
 
     def ensure_version(self, version: Versions | None = None) -> VersionSetModel:

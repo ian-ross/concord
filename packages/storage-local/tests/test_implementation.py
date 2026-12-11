@@ -1,10 +1,11 @@
 from datetime import date
+from pathlib import Path
 from typing import cast
 
 import pytest
 from concord.enums import Platform, Region, Sensor
 from concord.products.scene_list import SceneList as SceneListProduct
-from concord.storage.local.implementation import WritableStore
+from concord.storage.local.implementation import Store, WritableStore
 from concord.storage.local.models import Base
 from concord.storage.local.models import SceneList as SceneListModel
 from concord.storage.local.models import Version as VersionModel
@@ -93,3 +94,52 @@ def test_put_stores_scene_list_with_its_versions():
         )
         assert session.scalar(select(func.count(VersionSetModel.id))) == 1
         assert session.scalar(select(func.count(VersionModel.id))) == 2
+
+
+def test_retrieve_file_copies_file_and_creates_parent_directories(tmp_path):
+    file_root = tmp_path / "store"
+    stored_file = file_root / "scenes" / "2024" / "scene.bin"
+    stored_file.parent.mkdir(parents=True)
+    stored_file.write_bytes(b"stored scene data")
+
+    store = object.__new__(Store)
+    store.file_root = file_root
+    local_file = tmp_path / "downloads" / "scene.bin"
+
+    store.retrieve_file(Path("scenes/2024/scene.bin"), local_file)
+
+    assert local_file.read_bytes() == b"stored scene data"
+
+
+def test_retrieve_file_raises_when_store_path_does_not_exist(tmp_path):
+    store = object.__new__(Store)
+    store.file_root = tmp_path / "store"
+
+    with pytest.raises(FileNotFoundError, match="Store path .* does not exist"):
+        store.retrieve_file(Path("missing.bin"), tmp_path / "download.bin")
+
+
+def test_save_file_copies_file_and_creates_store_directories(
+    tmp_path,
+    monkeypatch,
+):
+    monkeypatch.chdir(tmp_path)
+    local_file = tmp_path / "upload.bin"
+    local_file.write_bytes(b"local scene data")
+
+    store = object.__new__(WritableStore)
+    store.file_root = tmp_path / "store"
+
+    store.save_file(local_file, Path("scenes/2024/scene.bin"))
+
+    stored_file = store.file_root / "scenes" / "2024" / "scene.bin"
+    assert stored_file.read_bytes() == b"local scene data"
+
+
+def test_save_file_raises_when_local_path_does_not_exist(tmp_path):
+    store = object.__new__(WritableStore)
+    store.file_root = tmp_path / "store"
+
+    missing_file = tmp_path / "missing.bin"
+    with pytest.raises(FileNotFoundError, match="Local path .* does not exist"):
+        store.save_file(missing_file, Path("scene.bin"))
