@@ -39,6 +39,19 @@ class TimeSequence:
     def __len__(self):
         return self.length
 
+    def __contains__(self, item: datetime) -> bool:
+        if self.length == 0:
+            return False
+        if self.step is None:
+            return item == self.start
+        if item < self.start:
+            return False
+        delta = item - self.start
+        return (
+            delta.total_seconds() % self.step.total_seconds() == 0 and
+            delta // self.step < self.length
+        )
+
 
 class TimeList:
     """A list of datetimes, compressed into sequences of regularly spaced times."""
@@ -112,6 +125,32 @@ class TimeList:
 
     def __len__(self):
         return sum(len(sequence) for sequence in self.sequences)
+
+    def __contains__(self, item: datetime) -> bool:
+        for sequence in self.sequences:
+            if item in sequence:
+                return True
+        return False
+
+    def __add__(self, other: TimeList) -> TimeList:
+        return TimeList.from_sequences(self.sequences + other.sequences)
+
+    def nearest(self, dt: datetime) -> datetime | None:
+        """Return the nearest datetime in the list to the given datetime."""
+        if not self.sequences:
+            return None
+
+        nearest = None
+        nearest_delta = timedelta.max
+
+        for sequence in self.sequences:
+            for t in sequence:
+                delta = abs(t - dt)
+                if nearest is None or delta < nearest_delta:
+                    nearest = t
+                    nearest_delta = delta
+
+        return nearest
 
 
 @dataclass

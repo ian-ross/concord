@@ -22,6 +22,9 @@ db-reset:
 worker:
   uv run --package concord-worker concord-worker
 
+pyright:
+  uv run pyright
+
 ruff:
   uv run ruff check
 

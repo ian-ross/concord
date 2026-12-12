@@ -86,6 +86,24 @@ class Store(interface.Store):
         local_path.parent.mkdir(parents=True, exist_ok=True)
         shutil.copyfile(store_path, local_path)
 
+    def get_by_id[T: DataProduct](self, data_product: type[T], id: int) -> T:
+        """Get a data product from local storage."""
+
+        db_model = DB_MODELS.get(data_product)
+        if db_model is None:
+            raise TypeError(f'Unsupported data product: {data_product!r}')
+        statement = (
+            select(db_model).
+            where(db_model.id == id).
+            options(selectinload(db_model.version_set).
+                    selectinload(VersionSetModel.versions))
+        )
+        with self.session() as session:
+            db_row = session.scalars(statement).one_or_none()
+            if db_row is None:
+                raise LookupError(f'No {db_model.__name__} found for ID {id}')
+            return db_row.to_data_product()
+
 
 class WritableStore(interface.WritableStore, Store):
     def __init__(self, config: SystemConfig):

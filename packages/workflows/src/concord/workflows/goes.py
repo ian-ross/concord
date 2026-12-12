@@ -1,16 +1,18 @@
+import logging
 import tempfile
-from datetime import date, datetime
+from datetime import date, datetime, timedelta
 from pathlib import Path
 from typing import cast
 
 from concord.enums import Platform, Region, Sensor
-from concord.instruments.goes_abi.data import PipelineInput, PipelineOutput, pipeline
+from concord.instruments.goes_abi import PipelineInput, PipelineOutput, pipeline
 from concord.products import SceneList
 from hatchet_sdk import Context, Hatchet
 from pydantic import BaseModel
 
 from .lifespan import Lifespan
 
+logger = logging.getLogger(__name__)
 hatchet = Hatchet()
 
 
@@ -42,12 +44,25 @@ async def process_goes_scene(
 
     # Get full list of scenes for the given day for CONUS and full disk data.
     # Both are needed because we blend the CONUS data with the nearest full
-    # disk scene to make a "best effort" data set.
-    conus_scene_list = SceneList.for_day(
+    # disk scene to make a "best effort" data set. We use the full disk data
+    # from the day before and after to ensure we have the nearest full disk
+    # scene available for blending.
+    conus_times = SceneList.for_day(
         task_input.platform, Sensor.ABI, Region.GOES_ABI_CONUS, task_input.day
-    )
-    full_disk_scene_list = SceneList.for_day(
-        task_input.platform, Sensor.ABI, Region.GOES_ABI_FULL_DISK, task_input.day
+    ).scene_times
+    full_disk_times = (
+        SceneList.for_day(
+            task_input.platform, Sensor.ABI, Region.GOES_ABI_FULL_DISK,
+            task_input.day - timedelta(days=1),
+        ).scene_times +
+        SceneList.for_day(
+            task_input.platform, Sensor.ABI, Region.GOES_ABI_FULL_DISK,
+            task_input.day,
+        ).scene_times +
+        SceneList.for_day(
+            task_input.platform, Sensor.ABI, Region.GOES_ABI_FULL_DISK,
+            task_input.day + timedelta(days=1),
+        ).scene_times
     )
 
     with tempfile.TemporaryDirectory(dir=tmp_dir) as scene_tmp_dir:
@@ -55,8 +70,8 @@ async def process_goes_scene(
             tmp_dir=Path(scene_tmp_dir),
             platform=task_input.platform,
             scene_time=task_input.scene_time,
-            conus_scene_times=conus_scene_list,
-            full_disk_scene_times=full_disk_scene_list
+            conus_scene_times=conus_times,
+            full_disk_scene_times=full_disk_times
         )
 
         # Run full GOES ABI processing pipeline for the given scene.
@@ -77,7 +92,7 @@ async def process_goes_scene(
         except Exception as e:
             # On error, clean up any partial output that may have been saved to
             # the store to avoid orphaned files.
-            ctx.logger.error(f'Error saving GOES scene processing output: {e}')
+            logger.error(f'Error saving GOES scene processing output: {e}')
             # _purge_partial_output(pipeline_output, task_input, store)
             return GOESProcessingOutput(success=False)
 

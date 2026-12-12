@@ -9,6 +9,9 @@ authors = [
 ]
 dependencies = [
     "appdirs>=1.4.4",
+    "fsspec>=2026.9.0",
+    "h5netcdf>=1.8.3",
+    "h5py>=3.16.0",
     "httpx>=0.28.1",
     "httpx-retries>=0.6.0",
     "libarchive-c>=5.3",
@@ -22,6 +25,7 @@ dependencies = [
     "pyresample>=1.35.0",
     "rasterio>=1.5.2",
     "s3fs>=2026.9.0",
+    "satpy>=0.60.0",
     "scikit-image>=0.26.0",
     "segmentation-models-pytorch>=0.6.0",
     "shapely>=2.2.0",
