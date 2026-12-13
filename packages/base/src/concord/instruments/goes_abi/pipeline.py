@@ -3,12 +3,14 @@ from __future__ import annotations
 import logging
 from datetime import datetime
 from pathlib import Path
+import tempfile
 
 from concord.composites import composite_dependencies
 from concord.enums import Platform, Region, Sensor
 from concord.products.detections import DetectionMask, DetectionOutlines
 from concord.time import TimeList
 from pydantic import BaseModel
+from rasterio.shutil import copy
 
 from .blend import blend_scenes
 from .data import load_goes_abi_scene
@@ -57,15 +59,17 @@ def pipeline(input: PipelineInput) -> PipelineOutput:
     )
 
     # 3. Blend full disk and CONUS data.
-    # TODO: Add human-optimized composite.
     # TODO: Add channels for detection model.
-    channels = composite_dependencies(Sensor.ABI, 'ash')
+    channels = (
+        composite_dependencies(Sensor.ABI, 'ash') |
+        composite_dependencies(Sensor.ABI, 'human')
+    )
     logger.info('Blending channels: %s', ', '.join(channels))
     blended_scene = blend_scenes(full_disk_scene, conus_scene, channels)
 
     # 4. Produce composites.
     ash_composite = make_composite(blended_scene, 'ash', input.tmp_dir)
-    # human_composite = make_composite(blended_scene, 'human', input.tmp_dir)
+    human_composite = make_composite(blended_scene, 'human', input.tmp_dir)
 
     # 5. Reproject blended data.
     # TODO: Reproject to LCC grid for detection model.
@@ -82,7 +86,7 @@ def pipeline(input: PipelineInput) -> PipelineOutput:
     return PipelineOutput(
         composites={
             'ash': ash_composite,
-            # 'human': human_composite
+            'human': human_composite
         },
         detection_mask=DetectionMask(
             platform=input.platform,
@@ -105,12 +109,22 @@ def pipeline(input: PipelineInput) -> PipelineOutput:
 
 def make_composite(scene, composite_name: str, tmp_dir: Path) -> Path:
     composite_path = tmp_dir / f'{composite_name}.tif'
-    scene.load([composite_name])
-    logger.info('Saving composite %s to %s', composite_name, composite_path)
-    scene.save_dataset(
-        composite_name,
-        str(composite_path.resolve()),
-        writer='geotiff',
-        compress='deflate'
-    )
+    with tempfile.TemporaryDirectory(dir=tmp_dir) as tmp_composite_dir:
+        tmp_composite_path = Path(tmp_composite_dir) / f'{composite_name}.tif'
+        scene.load([composite_name])
+        logger.info('Saving temporary %s composite', composite_name)
+        scene.save_dataset(
+            composite_name,
+            str(tmp_composite_path.resolve()),
+            writer='geotiff',
+            compress='deflate'
+        )
+        logger.info('Saving %s COG composite to %s', composite_name, composite_path)
+        copy(
+            str(tmp_composite_path.resolve()),
+            str(composite_path.resolve()),
+            driver="COG",
+            COMPRESS="ZSTD",
+            BLOCKSIZE=512,
+        )
     return composite_path

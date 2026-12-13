@@ -1,0 +1,21 @@
+sensor_name: visir/abi
+
+composites:
+  human:
+    description: >
+      Human-optimized contrail RGB for GOES ABI.
+    compositor: !!python/name:satpy.composites.core.GenericCompositor
+    prerequisites:
+      - compositor: !!python/name:satpy.composites.arithmetic.DifferenceCompositor
+        prerequisites:
+          - name: C13
+          - name: C14
+      - compositor: !!python/name:satpy.composites.arithmetic.DifferenceCompositor
+        prerequisites:
+          - name: C13
+          - name: C14
+      - compositor: !!python/name:satpy.composites.arithmetic.DifferenceCompositor
+        prerequisites:
+          - name: C07
+          - name: C16
+    standard_name: human_optimized_contrail

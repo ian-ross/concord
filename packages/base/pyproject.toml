@@ -35,6 +35,12 @@ dependencies = [
     "xarray>=2026.9.0",
 ]
 
+[project.entry-points."satpy.composites"]
+concord = "concord.satpy_config"
+
+[project.entry-points."satpy.enhancements"]
+concord = "concord.satpy_config"
+
 [build-system]
 requires = ["uv_build>=0.13.9,<0.14"]
 build-backend = "uv_build"

@@ -88,6 +88,21 @@ class Detector:
         result = cropped[0].cpu().numpy() >= self.threshold
         return result & scene.valid_mask
 
+    @property
+    def channels(self) -> set[str]:
+        """List instrument channels used by model."""
+        chs = set()
+        for inexpr in self.inputs:
+            hyphen_index = inexpr.find('-')
+            if hyphen_index == -1:
+                chs.add(inexpr)
+            else:
+                left = inexpr[:hyphen_index]
+                right = inexpr[hyphen_index + 1:]
+                chs.add(left)
+                chs.add(right)
+        return chs
+
     def _normalized_inputs(self, scene: BandArray) -> np.ndarray:
         """Build the FP32 tensor expected by the model."""
         channels = []

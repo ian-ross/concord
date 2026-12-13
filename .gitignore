@@ -177,3 +177,4 @@ pyrightconfig.json
 
 /apps/slurm-manager/slurm-manager
 /.envrc
+*.tif
