@@ -5,6 +5,7 @@ import pandas as pd
 from concord.enums import Platform, Region, Sensor
 from concord.products.base import DataProduct
 from concord.types import GeoJSON
+from concord.utils import tstr
 from pydantic import BaseModel
 from shapely import Polygon
 
@@ -55,7 +56,7 @@ class DetectionMask(DataProduct):
             self.sensor.path_value /
             self.region.path_value /
             self.scene_time.strftime('%Y-%m-%d') /
-            f"{self.scene_time.strftime('%H%M%S')}.parquet"
+            tstr(self.scene_time, 'parquet')
         )
 
 

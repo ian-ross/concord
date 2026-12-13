@@ -7,10 +7,12 @@ import tempfile
 
 from concord.composites import composite_dependencies
 from concord.enums import Platform, Region, Sensor
+from concord.products.composite import Composite
 from concord.products.detections import DetectionMask, DetectionOutlines
 from concord.time import TimeList
 from pydantic import BaseModel
 from rasterio.shutil import copy
+from satpy.scene import Scene
 
 from .blend import blend_scenes
 from .data import load_goes_abi_scene
@@ -28,7 +30,7 @@ class PipelineInput(BaseModel):
 
 class PipelineOutput(BaseModel):
     """Output of the GOES ABI processing pipeline."""
-    composites: dict[str, Path]
+    composites: dict[str, tuple[Composite, Path]]
     detection_mask: DetectionMask
     detection_outlines: DetectionOutlines
 
@@ -68,8 +70,12 @@ def pipeline(input: PipelineInput) -> PipelineOutput:
     blended_scene = blend_scenes(full_disk_scene, conus_scene, channels)
 
     # 4. Produce composites.
-    ash_composite = make_composite(blended_scene, 'ash', input.tmp_dir)
-    human_composite = make_composite(blended_scene, 'human', input.tmp_dir)
+    composites = {
+        c: make_composite(
+            blended_scene, input.platform, input.scene_time, c, input.tmp_dir
+        )
+        for c in ('ash', 'human')
+    }
 
     # 5. Reproject blended data.
     # TODO: Reproject to LCC grid for detection model.
@@ -84,10 +90,7 @@ def pipeline(input: PipelineInput) -> PipelineOutput:
     # TODO: Create outlines from detection mask.
 
     return PipelineOutput(
-        composites={
-            'ash': ash_composite,
-            'human': human_composite
-        },
+        composites=composites,
         detection_mask=DetectionMask(
             platform=input.platform,
             sensor=Sensor.ABI,
@@ -107,8 +110,19 @@ def pipeline(input: PipelineInput) -> PipelineOutput:
     )
 
 
-def make_composite(scene, composite_name: str, tmp_dir: Path) -> Path:
-    composite_path = tmp_dir / f'{composite_name}.tif'
+def make_composite(
+        scene: Scene,
+        platform: Platform,
+        scene_time: datetime,
+        composite_name: str,
+        tmp_dir: Path
+) -> tuple[Composite, Path]:
+    composite = Composite(
+        platform=platform,
+        sensor=Sensor.ABI,
+        scene_time=scene_time,
+        composite_name=composite_name
+    )
     with tempfile.TemporaryDirectory(dir=tmp_dir) as tmp_composite_dir:
         tmp_composite_path = Path(tmp_composite_dir) / f'{composite_name}.tif'
         scene.load([composite_name])
@@ -119,12 +133,13 @@ def make_composite(scene, composite_name: str, tmp_dir: Path) -> Path:
             writer='geotiff',
             compress='deflate'
         )
-        logger.info('Saving %s COG composite to %s', composite_name, composite_path)
+        out_path = tmp_dir / f'{composite_name}.tif'
+        logger.info('Saving %s COG composite to %s', composite_name, out_path)
         copy(
             str(tmp_composite_path.resolve()),
-            str(composite_path.resolve()),
+            str(out_path.resolve()),
             driver="COG",
             COMPRESS="ZSTD",
             BLOCKSIZE=512,
         )
-    return composite_path
+    return composite, out_path
