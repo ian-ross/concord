@@ -2,22 +2,25 @@ from __future__ import annotations
 
 import logging
 from datetime import datetime
+from importlib.resources import files
 from pathlib import Path
-import tempfile
 
 from concord.composites import composite_dependencies
 from concord.enums import Platform, Region, Sensor
+from concord.grid import LCC_GRID
+from concord.instruments import Detector
 from concord.products.composite import Composite
 from concord.products.detections import DetectionMask, DetectionOutlines
 from concord.time import TimeList
+from concord.versions import VersionedComponent, Versions
 from pydantic import BaseModel
-from rasterio.shutil import copy
-from satpy.scene import Scene
 
 from .blend import blend_scenes
 from .data import load_goes_abi_scene
 
 logger = logging.getLogger(__name__)
+
+DETECTION_MODEL_DIR = files('concord.assets') / 'models' / 'goes-abi-detection'
 
 
 class PipelineInput(BaseModel):
@@ -35,8 +38,14 @@ class PipelineOutput(BaseModel):
     detection_outlines: DetectionOutlines
 
 
-def pipeline(input: PipelineInput) -> PipelineOutput:
-    # 1. Identify the GOES ABI scenes to use for the given scene time.
+def pipeline(
+        input: PipelineInput,
+        versions: Versions | None = None
+) -> PipelineOutput:
+    if versions is None:
+        versions = Versions.current()
+
+    # Identify the GOES ABI scenes to use for the given scene time.
     if input.scene_time not in input.conus_scene_times:
         raise ValueError(f'No CONUS scene found for {input.scene_time}')
     conus_scene_time = input.scene_time
@@ -48,7 +57,15 @@ def pipeline(input: PipelineInput) -> PipelineOutput:
         conus_scene_time.isoformat(), full_disk_scene_time.isoformat()
     )
 
-    # 2. Set up Satpy scenes to pull the necessary GOES ABI files from S3.
+    # Load detection model.
+    model_dir = (
+        DETECTION_MODEL_DIR /
+        versions[VersionedComponent.GOES_ABI_DETECTION_MODEL]
+    )
+    logger.info('Loading detection model from %s', model_dir)
+    detector = Detector.load(model_dir)
+
+    # Set up Satpy scenes to pull the necessary GOES ABI files from S3.
     conus_scene = load_goes_abi_scene(
         platform=input.platform,
         region=Region.GOES_ABI_CONUS,
@@ -60,45 +77,49 @@ def pipeline(input: PipelineInput) -> PipelineOutput:
         scene_time=full_disk_scene_time
     )
 
-    # 3. Blend full disk and CONUS data.
-    # TODO: Add channels for detection model.
+    # Blend full disk and CONUS data, including channels needed for all
+    # composites and the detection model.
     channels = (
         composite_dependencies(Sensor.ABI, 'ash') |
-        composite_dependencies(Sensor.ABI, 'human')
+        composite_dependencies(Sensor.ABI, 'human') |
+        detector.channels
     )
     logger.info('Blending channels: %s', ', '.join(channels))
     blended_scene = blend_scenes(full_disk_scene, conus_scene, channels)
 
-    # 4. Produce composites.
-    composites = {
-        c: make_composite(
-            blended_scene, input.platform, input.scene_time, c, input.tmp_dir
+    # Produce composites.
+    composites = {}
+    for composite_name in ('ash', 'human'):
+        composite = Composite(
+            platform=input.platform,
+            sensor=Sensor.ABI,
+            scene_time=conus_scene_time,
+            composite_name=composite_name
         )
-        for c in ('ash', 'human')
-    }
+        composite_path = composite.write_geotiff(blended_scene, input.tmp_dir)
+        composites[composite_name] = (composite, composite_path)
 
-    # 5. Reproject blended data.
-    # TODO: Reproject to LCC grid for detection model.
-    # lcc_scene = blended_scene.resample(
-    #     'lcc'
-    # )
+    # Reproject blended data to working LCC grid.
+    # TODO: Think about the extent of this grid. Should it be the same as the
+    # CONUS extent, or should it be the full disk extent?
+    lcc_scene = blended_scene.resample(LCC_GRID.area, resampler='ewa')
 
     # 6. Run detection model.
-    # TODO: Run detection model on reprojected data.
+    detection_mask = DetectionMask.from_mask(
+        platform=input.platform,
+        sensor=Sensor.ABI,
+        region=Region.GOES_ABI_CONUS,
+        scene_time=conus_scene_time,
+        mask=detector(lcc_scene)
+    )
 
     # 7. Create outlines.
+    outlines = mask_to_outlines(detection_mask.mask, lcc_scene)
     # TODO: Create outlines from detection mask.
 
     return PipelineOutput(
         composites=composites,
-        detection_mask=DetectionMask(
-            platform=input.platform,
-            sensor=Sensor.ABI,
-            region=Region.GOES_ABI_CONUS,
-            scene_time=conus_scene_time,
-            # TODO: Fill in.
-            mask=[]
-        ),
+        detection_mask=detection_mask,
         detection_outlines=DetectionOutlines(
             platform=input.platform,
             sensor=Sensor.ABI,
@@ -108,38 +129,3 @@ def pipeline(input: PipelineInput) -> PipelineOutput:
             outlines=[]
         )
     )
-
-
-def make_composite(
-        scene: Scene,
-        platform: Platform,
-        scene_time: datetime,
-        composite_name: str,
-        tmp_dir: Path
-) -> tuple[Composite, Path]:
-    composite = Composite(
-        platform=platform,
-        sensor=Sensor.ABI,
-        scene_time=scene_time,
-        composite_name=composite_name
-    )
-    with tempfile.TemporaryDirectory(dir=tmp_dir) as tmp_composite_dir:
-        tmp_composite_path = Path(tmp_composite_dir) / f'{composite_name}.tif'
-        scene.load([composite_name])
-        logger.info('Saving temporary %s composite', composite_name)
-        scene.save_dataset(
-            composite_name,
-            str(tmp_composite_path.resolve()),
-            writer='geotiff',
-            compress='deflate'
-        )
-        out_path = tmp_dir / f'{composite_name}.tif'
-        logger.info('Saving %s COG composite to %s', composite_name, out_path)
-        copy(
-            str(tmp_composite_path.resolve()),
-            str(out_path.resolve()),
-            driver="COG",
-            COMPRESS="ZSTD",
-            BLOCKSIZE=512,
-        )
-    return composite, out_path

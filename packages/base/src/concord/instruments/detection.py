@@ -6,13 +6,15 @@ import json
 from dataclasses import dataclass
 from importlib.resources.abc import Traversable
 from pathlib import Path
+from typing import cast
 
 import numpy as np
+import xarray as xr
 import segmentation_models_pytorch as smp
 import torch
-from concord.bands import BandArray
 from torch import Tensor, nn
 from torch.nn import functional as F
+from satpy.scene import Scene
 
 
 @dataclass(frozen=True, slots=True)
@@ -74,7 +76,7 @@ class Detector:
 
         return cls(model, inputs, means, stds, threshold, target)
 
-    def __call__(self, scene: BandArray) -> np.ndarray:
+    def __call__(self, scene: Scene) -> np.ndarray:
         """Classify one complete grid in FP32, clipping output to valid data."""
         inputs = self._normalized_inputs(scene)
         tensor = torch.from_numpy(inputs).to(self.device, dtype=torch.float32)
@@ -86,7 +88,7 @@ class Detector:
             probabilities = torch.softmax(logits.float(), dim=1)[:, 1]
         cropped = _crop(probabilities, padding)
         result = cropped[0].cpu().numpy() >= self.threshold
-        return result & scene.valid_mask
+        return result
 
     @property
     def channels(self) -> set[str]:
@@ -103,17 +105,22 @@ class Detector:
                 chs.add(right)
         return chs
 
-    def _normalized_inputs(self, scene: BandArray) -> np.ndarray:
+    def _normalized_inputs(self, scene: Scene) -> np.ndarray:
         """Build the FP32 tensor expected by the model."""
         channels = []
         for inexpr in self.inputs:
             hyphen_index = inexpr.find('-')
             if hyphen_index == -1:
-                channels.append(scene[inexpr])
+                scene.load([inexpr])
+                ch = cast(xr.DataArray, scene[inexpr])
+                channels.append(ch.to_numpy())
             else:
                 left = inexpr[:hyphen_index]
                 right = inexpr[hyphen_index + 1:]
-                channels.append(scene[left] - scene[right])
+                scene.load([left, right])
+                ch_left = cast(xr.DataArray, scene[left])
+                ch_right = cast(xr.DataArray, scene[right])
+                channels.append(ch_left.to_numpy() - ch_right.to_numpy())
         values = np.stack(channels, dtype=np.float32)
         values = ((values - self.means[:, None, None]) / self.stds[:, None, None])[None]
         values[np.isnan(values)] = 0.0

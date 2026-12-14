@@ -32,9 +32,9 @@ class Versions(RootModel[dict[VersionedComponent, Version]]):
         return cls({
             VersionedComponent.SOFTWARE: concord_version(),
             VersionedComponent.GOES_DATA_PREPARATION: '1.0.0',
-            VersionedComponent.GOES_ABI_DETECTION_MODEL: '1.0.0',
+            VersionedComponent.GOES_ABI_DETECTION_MODEL: 'mcast-2.1',
             VersionedComponent.VIIRS_DATA_PREPARATION: '1.0.0',
-            VersionedComponent.VIIRS_DETECTION_MODEL: '1.0.0',
+            VersionedComponent.VIIRS_DETECTION_MODEL: 'mcast-2.1',
             VersionedComponent.ATTRIBUTION_MODEL: '1.0.0'
         })
 
