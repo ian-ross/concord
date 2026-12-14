@@ -9,12 +9,15 @@ from typing import cast
 import numpy as np
 import pandas as pd
 from concord.enums import Platform, Region, Sensor
+from concord.grid import LCC_GRID
 from concord.products.base import DataProduct
 from concord.types import GeoJSON
 from concord.utils import tstr
 from pydantic import BaseModel
 from pyresample.geometry import AreaDefinition
+from rasterio import open as rasterio_open
 from rasterio.shutil import copy
+from rasterio.transform import from_bounds
 from shapely import Polygon
 from skimage.measure import label
 
@@ -101,35 +104,64 @@ class DetectionMask(DataProduct):
             mask=components
         )
 
-    # TODO: Do we want to make a GeoTIFF of the detection mask? Or do we want
-    # the DetectionMask model to be able to generate a GeoTIFF itself? If we do
-    # that, the DetectionMask model will need to know the grid of the mask,
-    # which is not currently part of the DetectionMask model. That's easy
-    # enough for GOES ABI, but it might be more complicated for LEO
-    # instruments, where we would need navigation information or grid
-    # parameters for the working swath-centered LCC grid we're going to use.
+    def _area_definition(self) -> AreaDefinition:
+        if self.area_info is not None:
+            return self.area_info.to_area()
+
+        match self.region:
+            case Region.GOES_ABI_CONUS:
+                return LCC_GRID.area
+            case _:
+                raise ValueError(
+                    f'no area definition available for region {self.region.value}'
+                )
+
+    def _binary_mask(self, area: AreaDefinition) -> np.ndarray:
+        mask = np.zeros(area.shape, dtype=np.uint8)
+        for component in self.mask:
+            for row, column in component.pixels:
+                if not (0 <= row < area.height and 0 <= column < area.width):
+                    raise ValueError(
+                        f'detection pixel ({row}, {column}) is outside '
+                        f'the {area.height}x{area.width} mask area'
+                    )
+                mask[row, column] = 1
+        return mask
 
     def write_geotiff(self, tmp_dir: Path) -> Path:
+        area = self._area_definition()
+        mask = self._binary_mask(area)
+        transform = from_bounds(
+            *area.area_extent,
+            width=area.width,
+            height=area.height
+        )
+
         with tempfile.TemporaryDirectory(dir=tmp_dir) as tmp_geotiff_dir:
             tmp_geotiff_path = Path(tmp_geotiff_dir) / 'detection_mask.tif'
-            # Make a temporary Satpy scene with the detection mask as a
-            # composite, and save it as a GeoTIFF.
-            # scene.load([self.composite_name])
-            # logger.info('Saving temporary %s composite', self.composite_name)
-            # scene.save_dataset(
-            #     self.composite_name,
-            #     str(tmp_composite_path.resolve()),
-            #     writer='geotiff',
-            #     compress='deflate'
-            # )
+            with rasterio_open(
+                tmp_geotiff_path,
+                'w',
+                driver='GTiff',
+                width=area.width,
+                height=area.height,
+                count=1,
+                dtype=mask.dtype,
+                crs=area.crs,
+                transform=transform,
+                nodata=0,
+            ) as dataset:
+                dataset.write(mask, 1)
+
             out_path = tmp_dir / tstr(self.scene_time, 'tif')
             logger.info('Saving COG detection mask to %s', out_path)
             copy(
                 str(tmp_geotiff_path.resolve()),
                 str(out_path.resolve()),
-                driver="COG",
-                COMPRESS="ZSTD",
+                driver='COG',
+                COMPRESS='ZSTD',
                 BLOCKSIZE=512,
+                OVERVIEW_RESAMPLING='NEAREST',
             )
         return out_path
 

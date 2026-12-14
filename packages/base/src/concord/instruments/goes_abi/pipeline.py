@@ -102,9 +102,11 @@ def pipeline(
     # Reproject blended data to working LCC grid.
     # TODO: Think about the extent of this grid. Should it be the same as the
     # CONUS extent, or should it be the full disk extent?
-    lcc_scene = blended_scene.resample(LCC_GRID.area, resampler='ewa')
+    logger.info('Resampling data to LCC grid')
+    lcc_scene = blended_scene.resample(LCC_GRID.area, resampler='bilinear')
 
     # 6. Run detection model.
+    logger.info('Detecting contrails')
     detection_mask = DetectionMask.from_mask(
         platform=input.platform,
         sensor=Sensor.ABI,
@@ -114,7 +116,7 @@ def pipeline(
     )
 
     # 7. Create outlines.
-    outlines = mask_to_outlines(detection_mask.mask, lcc_scene)
+    # outlines = mask_to_outlines(detection_mask.mask, lcc_scene)
     # TODO: Create outlines from detection mask.
 
     return PipelineOutput(
