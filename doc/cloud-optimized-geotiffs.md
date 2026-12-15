@@ -1,0 +1,5 @@
+- https://cogeo.org/
+- https://github.com/cogeotiff/rio-cogeo
+- https://cogeotiff.github.io/rio-cogeo/
+- https://github.com/developmentseed/titiler
+- https://github.com/geomatico/maplibre-cog-protocol
