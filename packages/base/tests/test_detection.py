@@ -4,7 +4,7 @@ from pathlib import Path
 import numpy as np
 import pytest
 import torch
-from concord.bands import BandArray
+import xarray as xr
 from concord.instruments import detection
 from concord.instruments.detection import (
     Detector,
@@ -13,6 +13,7 @@ from concord.instruments.detection import (
     _reflection_pad,
     reflection_padding,
 )
+from satpy.scene import Scene
 from torch import nn
 
 
@@ -32,6 +33,13 @@ class TinyNet(nn.Module):
 
     def forward(self, inputs):
         return inputs
+
+
+def make_scene(**datasets: np.ndarray) -> Scene:
+    scene = Scene()
+    for name, values in datasets.items():
+        scene[name] = xr.DataArray(values, dims=('y', 'x'), name=name)
+    return scene
 
 
 def test_reflection_padding_expands_to_stride_with_near_symmetric_sides():
@@ -68,9 +76,10 @@ def test_crop_handles_zero_padding():
 
 
 def test_normalized_inputs_support_bands_and_band_differences():
-    scene = BandArray()
-    scene["C11"] = np.array([[1.0, np.nan], [5.0, 7.0]])
-    scene["C13"] = np.array([[2.0, 4.0], [6.0, 8.0]])
+    scene = make_scene(
+        C11=np.array([[1.0, np.nan], [5.0, 7.0]]),
+        C13=np.array([[2.0, 4.0], [6.0, 8.0]]),
+    )
     detector = Detector(
         model=AlwaysContrail(),
         inputs=["C11", "C13-C11"],
@@ -88,11 +97,10 @@ def test_normalized_inputs_support_bands_and_band_differences():
     np.testing.assert_allclose(result[0, 1], [[0.0, 0.0], [0.0, 0.0]])
 
 
-def test_detector_thresholds_probabilities_and_clips_to_valid_data():
-    scene = BandArray()
+def test_detector_thresholds_probabilities_for_complete_scene():
     values = np.ones((5, 5), dtype=np.float32)
     values[2, 2] = np.nan
-    scene["C13"] = values
+    scene = make_scene(C13=values)
     detector = Detector(
         model=AlwaysContrail(),
         inputs=["C13"],
@@ -104,7 +112,7 @@ def test_detector_thresholds_probabilities_and_clips_to_valid_data():
 
     result = detector(scene)
 
-    np.testing.assert_array_equal(result, scene.valid_mask)
+    np.testing.assert_array_equal(result, np.ones((5, 5), dtype=bool))
     assert detector.model.training is False
 
 

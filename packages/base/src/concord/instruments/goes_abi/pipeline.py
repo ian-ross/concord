@@ -105,7 +105,7 @@ def pipeline(
     logger.info('Resampling data to LCC grid')
     lcc_scene = blended_scene.resample(LCC_GRID.area, resampler='bilinear')
 
-    # 6. Run detection model.
+    # Run detection model.
     logger.info('Detecting contrails')
     detection_mask = DetectionMask.from_mask(
         platform=input.platform,
@@ -115,19 +115,11 @@ def pipeline(
         mask=detector(lcc_scene)
     )
 
-    # 7. Create outlines.
-    # outlines = mask_to_outlines(detection_mask.mask, lcc_scene)
-    # TODO: Create outlines from detection mask.
+    # Create outlines.
+    outlines = detection_mask.outlines()
 
     return PipelineOutput(
         composites=composites,
         detection_mask=detection_mask,
-        detection_outlines=DetectionOutlines(
-            platform=input.platform,
-            sensor=Sensor.ABI,
-            region=Region.GOES_ABI_CONUS,
-            scene_time=conus_scene_time,
-            # TODO: Fill in.
-            outlines=[]
-        )
+        detection_outlines=outlines
     )

@@ -9,12 +9,12 @@ from pathlib import Path
 from typing import cast
 
 import numpy as np
-import xarray as xr
 import segmentation_models_pytorch as smp
 import torch
+import xarray as xr
+from satpy.scene import Scene
 from torch import Tensor, nn
 from torch.nn import functional as F
-from satpy.scene import Scene
 
 
 @dataclass(frozen=True, slots=True)

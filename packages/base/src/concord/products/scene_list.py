@@ -3,8 +3,9 @@ from __future__ import annotations
 from datetime import date
 
 from concord.enums import Platform, Region, Sensor
-from concord.products.base import DataProduct
 from concord.time import TimeList
+
+from .base import DataProduct
 
 
 class SceneList(DataProduct):

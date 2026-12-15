@@ -4,15 +4,16 @@ from datetime import datetime
 from pathlib import Path
 
 from concord.enums import Platform, Sensor
-from concord.products.base import DataProduct
 from concord.utils import tstr
 from rasterio.shutil import copy
 from satpy.scene import Scene
 
+from .base import FileBackedDataProduct
+
 logger = logging.getLogger(__name__)
 
 
-class Composite(DataProduct):
+class Composite(FileBackedDataProduct):
     platform: Platform
     sensor: Sensor
     scene_time: datetime
@@ -35,7 +36,11 @@ class Composite(DataProduct):
         scene: Scene,
         tmp_dir: Path
     ) -> Path:
+        """Create and save a composite GeoTIFF file from the given Satpy
+        scene."""
+
         with tempfile.TemporaryDirectory(dir=tmp_dir) as tmp_composite_dir:
+            # Create temporary composite file.
             tmp_composite_path = Path(tmp_composite_dir) / f'{self.composite_name}.tif'
             scene.load([self.composite_name])
             logger.info('Saving temporary %s composite', self.composite_name)
@@ -45,6 +50,8 @@ class Composite(DataProduct):
                 writer='geotiff',
                 compress='deflate'
             )
+
+            # Save the composite as a COG file to its final destination.
             out_path = tmp_dir / f'{self.composite_name}.tif'
             logger.info('Saving %s COG composite to %s', self.composite_name, out_path)
             copy(
@@ -54,4 +61,5 @@ class Composite(DataProduct):
                 COMPRESS="ZSTD",
                 BLOCKSIZE=512,
             )
+
         return out_path

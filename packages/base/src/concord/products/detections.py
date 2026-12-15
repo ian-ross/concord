@@ -10,8 +10,6 @@ import numpy as np
 import pandas as pd
 from concord.enums import Platform, Region, Sensor
 from concord.grid import LCC_GRID
-from concord.products.base import DataProduct
-from concord.types import GeoJSON
 from concord.utils import tstr
 from pydantic import BaseModel
 from pyresample.geometry import AreaDefinition
@@ -19,33 +17,43 @@ from rasterio import open as rasterio_open
 from rasterio.shutil import copy
 from rasterio.transform import from_bounds
 from shapely import Polygon
+from shapely.ops import unary_union
 from skimage.measure import label
 
 from .area_info import AreaInfo
+from .base import FileBackedDataProduct
+from .outlines import DetectionOutline, DetectionOutlines
 
 logger = logging.getLogger(__name__)
 
 
 class DetectionComponent(BaseModel):
-    # QUESTION: Do we really need the IDs here? ANSWER: I think so, yes,
-    # because we're going to be using them in attributions, timelines, etc. The
-    # containing DetectionMask product will need a method to return a canonical
-    # unique ID for each DetectionComponent, based on the platform, sensor,
-    # region, scene_time, and component_id.
+    """A single connected component of a detection mask. Each component has a
+    unique ID and a list of pixel coordinates that belong to the component.
+
+    We include IDs here because we're going to be using detection components in
+    attributions, timelines, etc."""
+
     component_id: int
     pixels: list[tuple[int, int]]
 
+    def unique_id(self, detection_mask: DetectionMask) -> str:
+        """Return a canonical unique ID for this DetectionComponent, based on
+        the containing DetectionMask product."""
+        return (
+            f'{detection_mask.platform.path_value}/'
+            f'{detection_mask.sensor.path_value}/'
+            f'{detection_mask.region.path_value}/'
+            f'{tstr(detection_mask.scene_time)}/'
+            f'{self.component_id}'
+        )
 
-# TODO: This isn't quite right. For a LEO satellite pass, we need more
-# information to assign pixels to physical locations. I think this means that
-# we need a more general LCC grid class. For LEO passes, we will make a
-# swath-centered grid with a resolution selected based on the sensor.
 
 # TODO: This might also be slightly backwards. If we're storing the detections
 # in Parquet files, this should be a file-backed product, but this makes it
 # look more like a database-backed product.
 
-class DetectionMask(DataProduct):
+class DetectionMask(FileBackedDataProduct):
     platform: Platform
     sensor: Sensor
     region: Region
@@ -86,7 +94,11 @@ class DetectionMask(DataProduct):
         mask: np.ndarray,
         area: AreaDefinition | None = None
     ) -> DetectionMask:
-        labels, num_labels = label(mask, return_num=True) # type: ignore
+        labels, num_labels = label(
+            mask,
+            connectivity=1,
+            return_num=True
+        ) # type: ignore
         components = [
             DetectionComponent(
                 component_id=component_id,
@@ -116,15 +128,23 @@ class DetectionMask(DataProduct):
                     f'no area definition available for region {self.region.value}'
                 )
 
+    @staticmethod
+    def _validate_pixel(
+        area: AreaDefinition,
+        row: int,
+        column: int
+    ) -> None:
+        if not (0 <= row < area.height and 0 <= column < area.width):
+            raise ValueError(
+                f'detection pixel ({row}, {column}) is outside '
+                f'the {area.height}x{area.width} mask area'
+            )
+
     def _binary_mask(self, area: AreaDefinition) -> np.ndarray:
         mask = np.zeros(area.shape, dtype=np.uint8)
         for component in self.mask:
             for row, column in component.pixels:
-                if not (0 <= row < area.height and 0 <= column < area.width):
-                    raise ValueError(
-                        f'detection pixel ({row}, {column}) is outside '
-                        f'the {area.height}x{area.width} mask area'
-                    )
+                self._validate_pixel(area, row, column)
                 mask[row, column] = 1
         return mask
 
@@ -166,14 +186,59 @@ class DetectionMask(DataProduct):
         return out_path
 
     def outlines(self) -> DetectionOutlines:
-        # TODO: FIX THIS
-        outlines = [
-            DetectionOutline(
-                component_id=component.component_id,
-                geometry=Polygon([tuple(pixel) for pixel in component.pixels])
+        area = self._area_definition()
+        xmin, ymin, xmax, ymax = area.area_extent
+        pixel_width = (xmax - xmin) / area.width
+        pixel_height = (ymax - ymin) / area.height
+
+        outlines = []
+        for component in self.mask:
+            if not component.pixels:
+                raise ValueError(
+                    f'detection component {component.component_id} has no pixels'
+                )
+
+            rows = np.array([pixel[0] for pixel in component.pixels])
+            columns = np.array([pixel[1] for pixel in component.pixels])
+            for row, column in component.pixels:
+                self._validate_pixel(area, row, column)
+
+            left = xmin + columns * pixel_width
+            right = left + pixel_width
+            top = ymax - rows * pixel_height
+            bottom = top - pixel_height
+            xs = np.column_stack((left, right, right, left))
+            ys = np.column_stack((top, top, bottom, bottom))
+            longitudes, latitudes = (
+                area.get_lonlat_from_projection_coordinates(xs, ys)
             )
-            for component in self.mask
-        ]
+            cells = [
+                Polygon([
+                    (float(longitude), float(latitude))
+                    for longitude, latitude in zip(
+                        cell_longitudes,
+                        cell_latitudes,
+                        strict=True
+                    )
+                ])
+                for cell_longitudes, cell_latitudes in zip(
+                    longitudes,
+                    latitudes,
+                    strict=True
+                )
+            ]
+            geometry = unary_union(cells)
+            if geometry.geom_type != 'Polygon':
+                raise ValueError(
+                    f'detection component {component.component_id} does not '
+                    'form a single polygon'
+                )
+            geometry = cast(Polygon, geometry)
+            outlines.append(DetectionOutline(
+                component_id=component.component_id,
+                geometry=geometry
+            ))
+
         return DetectionOutlines(
             platform=self.platform,
             sensor=self.sensor,
@@ -181,17 +246,3 @@ class DetectionMask(DataProduct):
             scene_time=self.scene_time,
             outlines=outlines
         )
-
-
-class DetectionOutline(BaseModel):
-    # QUESTION: Do we really need the IDs here?
-    component_id: int
-    geometry: GeoJSON[Polygon]
-
-
-class DetectionOutlines(DataProduct):
-    platform: Platform
-    sensor: Sensor
-    region: Region
-    scene_time: datetime
-    outlines: list[DetectionOutline]
