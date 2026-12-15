@@ -179,3 +179,5 @@ pyrightconfig.json
 /.envrc
 *.tif
 /notebooks/tmp/
+
+/.pi
