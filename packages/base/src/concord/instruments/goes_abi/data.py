@@ -70,7 +70,15 @@ def load_goes_abi_scene(platform: Platform, region: Region, scene_time: datetime
         'simplecache::s3://' + file_glob, s3={'anon': True}
     )]
     logger.info(f'Found {len(files)} files for scene time {scene_time.isoformat()}')
-    return Scene(files, reader='abi_l1b')
+    return Scene(
+        files,
+        reader='abi_l1b',
+        # This argument is necessary to avoid Dask warnings later: there are
+        # sometimes some very small negative radiances in the GOES ABI L1b
+        # files, which can cause problems when computing brightness
+        # temperatures.
+        reader_kwargs={'clip_negative_radiances': True}
+    )
 
 
 s3 = s3fs.S3FileSystem(anon=True)

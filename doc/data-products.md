@@ -323,8 +323,15 @@ Each data product needs:
 - "Storage" means a suitable database model and migrations for the data
   product metadata in the `storage-local` package. (We'll build query tools as
   we need them.)
-- "Serialization" means
-- "Metadata" means
+- "Serialization" means that the data product classes are suitable for
+  faithful Pydantic serialization and deserialization so that they can be used
+  in the API server and API-based storage backend.
+- "Pipeline" means that there is code for generating the data product from
+  input data, all working purely locally, using a `Store` instance for
+  retrieving any Concord data products needed as inputs.
+- "Workflow" means that there is a Hatchet workflow for the the data product
+  suitable for running from the Concord worker: this will use the "pipeline"
+  code and a `Store` to save the generated products.
 
 
 | Data product                     | Science  | Storage  | Serialization | Pipeline | Workflow |

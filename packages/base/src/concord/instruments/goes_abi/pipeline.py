@@ -103,7 +103,7 @@ def pipeline(
     # TODO: Think about the extent of this grid. Should it be the same as the
     # CONUS extent, or should it be the full disk extent?
     logger.info('Resampling data to LCC grid')
-    lcc_scene = blended_scene.resample(LCC_GRID.area, resampler='bilinear')
+    lcc_scene = blended_scene.resample(LCC_GRID.area, resampler='gradient_search')
 
     # Run detection model.
     logger.info('Detecting contrails')
