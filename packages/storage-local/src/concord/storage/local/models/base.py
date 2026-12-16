@@ -2,17 +2,19 @@ from abc import ABC
 from datetime import date, datetime
 from typing import Annotated, ClassVar
 
+from concord.products import AreaInfo
 from concord.time import TimeList
 from geoalchemy2 import Geometry
 from geoalchemy2.elements import WKBElement
 from sqlalchemy.orm import DeclarativeBaseNoMeta, mapped_column
 
-from .types import TimeListJSON
+from .types import AreaInfoJSON, TimeListJSON
 
 
 class Base(DeclarativeBaseNoMeta, ABC):
     type_annotation_map: ClassVar = {
         TimeList: TimeListJSON(),
+        AreaInfo: AreaInfoJSON(),
     }
 
 

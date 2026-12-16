@@ -2,7 +2,7 @@ from __future__ import annotations
 
 from datetime import date
 
-import concord.products as products
+from concord import products
 from concord.enums import Platform, Region, Sensor
 from concord.time import TimeList
 from sqlalchemy import Select, UniqueConstraint, select
@@ -42,6 +42,18 @@ class SceneList(DataProduct[products.SceneList]):
             day=self.day,
             scene_times=self.scene_times,
             versions=self.versions,
+        )
+
+    @classmethod
+    def from_data_product(cls, data_product: products.SceneList, versions: VersionSet) -> SceneList:
+        """Create a database row from the given data product."""
+        return SceneList(
+            platform=data_product.platform,
+            sensor=data_product.sensor,
+            region=data_product.region,
+            day=data_product.day,
+            scene_times=data_product.scene_times,
+            version_set=versions,
         )
 
     @classmethod

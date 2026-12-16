@@ -2,9 +2,9 @@ from __future__ import annotations
 
 from datetime import datetime
 
-import concord.products as products
+from concord import products
 from concord.enums import Platform, Region, Sensor
-from sqlalchemy import Select, select
+from sqlalchemy import Select, UniqueConstraint, select
 from sqlalchemy.orm import Mapped, selectinload
 
 from .base import intpk
@@ -18,13 +18,19 @@ class DetectionMask(DataProduct[products.DetectionMask]):
     itself is stored in an associated file."""
 
     __tablename__ = 'detection_masks'
+    __table_args__ = (
+        UniqueConstraint(
+            'platform', 'sensor', 'region', 'scene_time',
+            name='uq_detection_mask',
+        ),
+    )
 
     id: Mapped[intpk]
     platform: Mapped[Platform]
     sensor: Mapped[Sensor]
     region: Mapped[Region]
-    area_info: Mapped[products.AreaInfo | None]
     scene_time: Mapped[datetime]
+    area_info: Mapped[products.AreaInfo | None]
 
     def to_data_product(self) -> products.DetectionMask:
         """Convert this database row to a detection mask data product."""
@@ -35,6 +41,20 @@ class DetectionMask(DataProduct[products.DetectionMask]):
             area_info=self.area_info,
             scene_time=self.scene_time,
             versions=self.versions,
+        )
+
+    @classmethod
+    def from_data_product(
+            cls, data_product: products.DetectionMask, versions: VersionSet
+    ) -> DetectionMask:
+        """Create a database row from the given data product."""
+        return DetectionMask(
+            platform=data_product.platform,
+            sensor=data_product.sensor,
+            region=data_product.region,
+            area_info=data_product.area_info,
+            scene_time=data_product.scene_time,
+            version_set=versions,
         )
 
     @classmethod

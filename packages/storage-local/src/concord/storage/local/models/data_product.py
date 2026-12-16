@@ -1,17 +1,27 @@
+from __future__ import annotations
+
 from abc import abstractmethod
 from typing import Any
 
-import concord.products as products
+from concord import products
 from sqlalchemy import Select
 
 from .base import Base
-from .versions import VersionMixin
+from .versions import VersionMixin, VersionSet
 
 
 class DataProduct[D: products.DataProduct](VersionMixin, Base):
+    __abstract__ = True
+
     @abstractmethod
     def to_data_product(self) -> D:
         """Convert this database row to a data product."""
+        ...
+
+    @classmethod
+    @abstractmethod
+    def from_data_product(cls, data_product: D, versions: VersionSet) -> DataProduct[D]:
+        """Create a database row from the given data product."""
         ...
 
     @classmethod

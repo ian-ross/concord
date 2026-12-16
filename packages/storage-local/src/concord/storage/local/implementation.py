@@ -4,11 +4,11 @@ from datetime import UTC, date, datetime
 from pathlib import Path
 from typing import cast
 
-import concord.products as products
-import concord.storage.local.models as models
+from concord import products
 from concord.config import SystemConfig
 from concord.products.base import DataProduct
 from concord.storage import interface
+from concord.storage.local import models
 from concord.storage.local.models.versions import version_set_versions
 from concord.time import DayList
 from concord.versions import Versions
@@ -113,22 +113,14 @@ class WritableStore(interface.WritableStore, Store):
         super().__init__(config)
 
     def put(self, data_product: DataProduct) -> None:
-        """Put a scene list into the store."""
-        scene_list_product = cast(products.SceneList, data_product)
+        """Put a data product into the store."""
+        db_model = DB_MODELS.get(type(data_product))
+        if db_model is None:
+            raise TypeError(f'Unsupported data product: {data_product!r}')
         with self.session.begin() as session:
-            version_set = self._ensure_version(
-                session,
-                scene_list_product.versions,
-            )
-            scene_list = models.SceneList(
-                platform=scene_list_product.platform,
-                sensor=scene_list_product.sensor,
-                region=scene_list_product.region,
-                day=scene_list_product.day,
-                scene_times=scene_list_product.scene_times,
-                version_set=version_set,
-            )
-            session.add(scene_list)
+            version_set = self._ensure_version(session, data_product.versions)
+            db_row = db_model.from_data_product(data_product, version_set)
+            session.add(db_row)
 
     def save_file(self, local_path: Path, store_path: Path) -> None:
         """Save a local file to the store at a particular store path."""

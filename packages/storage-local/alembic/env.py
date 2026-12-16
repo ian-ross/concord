@@ -5,7 +5,7 @@ from pathlib import Path
 import concord.storage.local.models
 from alembic import context
 from concord.config import SystemConfig
-from concord.storage.local.models.types import TimeListJSON
+from concord.storage.local.models.types import AreaInfoJSON, TimeListJSON
 from sqlalchemy import create_engine, pool
 
 # this is the Alembic Config object, which provides
@@ -46,6 +46,11 @@ def render_item(type_, obj, autogen_context):
             'from concord.storage.local.models.types import TimeListJSON'
         )
         return "TimeListJSON()"
+    if type_ == 'type' and isinstance(obj, AreaInfoJSON):
+        autogen_context.imports.add(
+            'from concord.storage.local.models.types import AreaInfoJSON'
+        )
+        return "AreaInfoJSON()"
     return False
 
 

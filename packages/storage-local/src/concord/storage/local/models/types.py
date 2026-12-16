@@ -1,5 +1,6 @@
 from typing import Any
 
+from concord.products import AreaInfo
 from concord.time import TimeList
 from pydantic import TypeAdapter
 from sqlalchemy import JSON
@@ -37,3 +38,33 @@ class TimeListJSON(TypeDecorator[TimeList]):
             return None
 
         return self._adapter.validate_python(value)
+
+
+class AreaInfoJSON(TypeDecorator[AreaInfo]):
+    """Store AreaInfo in a JSON column."""
+
+    impl = JSON
+    cache_ok = True
+
+    def process_bind_param(
+        self,
+        value: AreaInfo | None,
+        dialect: Dialect,
+    ) -> Any:
+        _ = dialect
+        if value is None:
+            return None
+
+        value = AreaInfo.model_validate(value)
+        return value.model_dump(mode="json")
+
+    def process_result_value(
+        self,
+        value: Any,
+        dialect: Dialect,
+    ) -> AreaInfo | None:
+        _ = dialect
+        if value is None:
+            return None
+
+        return AreaInfo.model_validate(value)

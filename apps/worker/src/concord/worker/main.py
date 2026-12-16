@@ -8,7 +8,7 @@ from concord.workflows import (
     Lifespan,
     build_scene_list,
     process_goes_day,
-    process_goes_scene
+    process_goes_scene,
 )
 from hatchet_sdk import Hatchet
 

@@ -2,9 +2,9 @@ from __future__ import annotations
 
 from datetime import datetime
 
-import concord.products as products
+from concord import products
 from concord.enums import Platform, Sensor
-from sqlalchemy import Select, select
+from sqlalchemy import Select, UniqueConstraint, select
 from sqlalchemy.orm import Mapped, selectinload
 
 from .base import intpk
@@ -16,6 +16,12 @@ class Composite(DataProduct[products.Composite]):
     """Database model representing a satellite composite image."""
 
     __tablename__ = 'composites'
+    __table_args__ = (
+        UniqueConstraint(
+            'platform', 'sensor', 'scene_time', 'composite_name',
+            name='uq_detection_composites',
+        ),
+    )
 
     id: Mapped[intpk]
     platform: Mapped[Platform]
@@ -31,6 +37,17 @@ class Composite(DataProduct[products.Composite]):
             scene_time=self.scene_time,
             composite_name=self.composite_name,
             versions=self.versions,
+        )
+
+    @classmethod
+    def from_data_product(cls, data_product: products.Composite, versions: VersionSet) -> Composite:
+        """Create a database row from the given data product."""
+        return Composite(
+            platform=data_product.platform,
+            sensor=data_product.sensor,
+            scene_time=data_product.scene_time,
+            composite_name=data_product.composite_name,
+            version_set=versions,
         )
 
     @classmethod
