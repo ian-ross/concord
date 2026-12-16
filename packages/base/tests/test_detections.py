@@ -7,7 +7,7 @@ import pytest
 import rasterio
 from concord.enums import Platform, Region, Sensor
 from concord.grid import LCC_GRID
-from concord.products.detections import (
+from concord.products import (
     DetectionComponent,
     DetectionMask,
     DetectionOutline,

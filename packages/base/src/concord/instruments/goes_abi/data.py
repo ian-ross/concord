@@ -88,4 +88,4 @@ def _goes_scene_start_time(fname: str) -> datetime:
     """Extract the start time from a GOES filename."""
     parts = fname.split('/')[-1].split('_')
     start = next(part for part in parts if part.startswith('s'))
-    return datetime.strptime(start[1:15], '%Y%j%H%M%S').replace(tzinfo=UTC)
+    return datetime.strptime(start[1:15], '%Y%j%H%M%S%f').replace(tzinfo=UTC)

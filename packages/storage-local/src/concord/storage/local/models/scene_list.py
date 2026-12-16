@@ -2,17 +2,18 @@ from __future__ import annotations
 
 from datetime import date
 
+import concord.products as products
 from concord.enums import Platform, Region, Sensor
-from concord.products.scene_list import SceneList as SceneListProduct
 from concord.time import TimeList
 from sqlalchemy import Select, UniqueConstraint, select
 from sqlalchemy.orm import Mapped, selectinload
 
-from .base import Base, intpk
-from .versions import VersionMixin, VersionSet
+from .base import intpk
+from .data_product import DataProduct
+from .versions import VersionSet
 
 
-class SceneList(VersionMixin, Base):
+class SceneList(DataProduct[products.SceneList]):
     """Database model representing a list of scenes from a satellite sensor or
     camera.
     """
@@ -32,15 +33,25 @@ class SceneList(VersionMixin, Base):
     day: Mapped[date]
     scene_times: Mapped[TimeList]
 
-    def to_data_product(self) -> SceneListProduct:
+    def to_data_product(self) -> products.SceneList:
         """Convert this database row to a scene list data product."""
-        return SceneListProduct(
+        return products.SceneList(
             platform=self.platform,
             sensor=self.sensor,
             region=self.region,
             day=self.day,
             scene_times=self.scene_times,
             versions=self.versions,
+        )
+
+    @classmethod
+    def find(cls, data_product: products.SceneList) -> Select[SceneList]:
+        """Find the database row corresponding to the given scene list data product."""
+        return cls.get(
+            platform=data_product.platform,
+            sensor=data_product.sensor,
+            region=data_product.region,
+            day=data_product.day,
         )
 
     @classmethod

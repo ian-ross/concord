@@ -1,5 +1,8 @@
 mod dev 'scripts/dev.just'
 
+db-migrate:
+  uv --directory packages/storage-local run alembic upgrade head
+
 test:
   uv run pytest
 

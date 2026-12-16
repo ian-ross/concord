@@ -4,13 +4,11 @@ from datetime import UTC, date, datetime
 from pathlib import Path
 from typing import cast
 
+import concord.products as products
+import concord.storage.local.models as models
 from concord.config import SystemConfig
 from concord.products.base import DataProduct
-from concord.products.scene_list import SceneList as SceneListProduct
 from concord.storage import interface
-from concord.storage.local.models import SceneList as SceneListModel
-from concord.storage.local.models import Version as VersionModel
-from concord.storage.local.models import VersionSet as VersionSetModel
 from concord.storage.local.models.versions import version_set_versions
 from concord.time import DayList
 from concord.versions import Versions
@@ -21,7 +19,10 @@ logger = logging.getLogger(__name__)
 
 
 DB_MODELS: dict = {
-    SceneListProduct: SceneListModel,
+    products.SceneList: models.SceneList,
+    products.Composite: models.Composite,
+    products.DetectionMask: models.DetectionMask,
+    products.DetectionOutlines: models.DetectionOutlines,
 }
 
 
@@ -62,7 +63,9 @@ class Store(interface.Store):
             db_row = session.scalars(statement).one_or_none()
             if db_row is None:
                 raise LookupError(f'No {db_model.__name__} found for {kwargs}')
-            return db_row.to_data_product()
+            result = db_row.to_data_product()
+            result.fill(self)
+            return result
 
     def available_days(
             self,
@@ -96,7 +99,7 @@ class Store(interface.Store):
             select(db_model).
             where(db_model.id == id).
             options(selectinload(db_model.version_set).
-                    selectinload(VersionSetModel.versions))
+                    selectinload(models.VersionSet.versions))
         )
         with self.session() as session:
             db_row = session.scalars(statement).one_or_none()
@@ -111,13 +114,13 @@ class WritableStore(interface.WritableStore, Store):
 
     def put(self, data_product: DataProduct) -> None:
         """Put a scene list into the store."""
-        scene_list_product = cast(SceneListProduct, data_product)
+        scene_list_product = cast(products.SceneList, data_product)
         with self.session.begin() as session:
             version_set = self._ensure_version(
                 session,
                 scene_list_product.versions,
             )
-            scene_list = SceneListModel(
+            scene_list = models.SceneList(
                 platform=scene_list_product.platform,
                 sensor=scene_list_product.sensor,
                 region=scene_list_product.region,
@@ -135,7 +138,30 @@ class WritableStore(interface.WritableStore, Store):
         abs_store_path.parent.mkdir(parents=True, exist_ok=True)
         shutil.copyfile(local_path, abs_store_path)
 
-    def ensure_version(self, version: Versions | None = None) -> VersionSetModel:
+    def delete_file(self, store_path: Path, error_ok: bool = False) -> None:
+        """Delete a file from the store at a particular store path."""
+        abs_store_path = self.file_root / store_path
+        try:
+            abs_store_path.unlink()
+        except FileNotFoundError:
+            if not error_ok:
+                raise
+
+    def delete(self, data_product: DataProduct, error_ok: bool = False) -> None:
+        """Delete a data product from the store."""
+        db_model = DB_MODELS.get(type(data_product))
+        if db_model is None:
+            raise TypeError(f'Unsupported data product: {type(data_product)!r}')
+        with self.session.begin() as session:
+            statement = db_model.find(data_product)
+            db_row = session.scalars(statement).one_or_none()
+            if db_row is None:
+                if not error_ok:
+                    raise LookupError(f'No {db_model.__name__} found for model {data_product}')
+                return
+            session.delete(db_row)
+
+    def ensure_version(self, version: Versions | None = None) -> models.VersionSet:
         with self.session() as session:
             version_set = self._ensure_version(session, version)
             session.commit()
@@ -147,7 +173,7 @@ class WritableStore(interface.WritableStore, Store):
             self,
             session: Session,
             version: Versions | None = None,
-    ) -> VersionSetModel:
+    ) -> models.VersionSet:
         if version is None:
             version = Versions.current()
         requested_versions = dict(version.root)
@@ -155,31 +181,31 @@ class WritableStore(interface.WritableStore, Store):
         version_count = (
             select(func.count(version_set_versions.c.version_id))
             .where(
-                version_set_versions.c.version_set_id == VersionSetModel.id
+                version_set_versions.c.version_set_id == models.VersionSet.id
             )
-            .correlate(VersionSetModel)
+            .correlate(models.VersionSet)
             .scalar_subquery()
         )
         matches = [
             select(version_set_versions.c.version_id)
             .join(
-                VersionModel,
-                VersionModel.id == version_set_versions.c.version_id,
+                models.Version,
+                models.Version.id == version_set_versions.c.version_id,
             )
             .where(
-                version_set_versions.c.version_set_id == VersionSetModel.id,
-                VersionModel.component == component,
-                VersionModel.version == value,
+                version_set_versions.c.version_set_id == models.VersionSet.id,
+                models.Version.component == component,
+                models.Version.version == value,
             )
-            .correlate(VersionSetModel)
+            .correlate(models.VersionSet)
             .exists()
             for component, value in requested_versions.items()
         ]
         statement = (
-            select(VersionSetModel)
-            .options(selectinload(VersionSetModel.versions))
+            select(models.VersionSet)
+            .options(selectinload(models.VersionSet.versions))
             .where(version_count == len(requested_versions), *matches)
-            .order_by(VersionSetModel.id)
+            .order_by(models.VersionSet.id)
             .limit(1)
         )
         version_set = session.scalar(statement)
@@ -188,14 +214,14 @@ class WritableStore(interface.WritableStore, Store):
 
         version_conditions = [
             and_(
-                VersionModel.component == component,
-                VersionModel.version == value,
+                models.Version.component == component,
+                models.Version.version == value,
             )
             for component, value in requested_versions.items()
         ]
         existing_versions = (
             session.scalars(
-                select(VersionModel).where(or_(*version_conditions))
+                select(models.Version).where(or_(*version_conditions))
             ).all()
             if version_conditions
             else []
@@ -207,13 +233,13 @@ class WritableStore(interface.WritableStore, Store):
         for component, value in requested_versions.items():
             key = (component, value)
             if key not in version_models:
-                version_models[key] = VersionModel(
+                version_models[key] = models.Version(
                     component=component,
                     version=value,
                 )
 
         now = datetime.now(UTC)
-        version_set = VersionSetModel(
+        version_set = models.VersionSet(
             created_at=now,
             updated_at=now,
             versions=list(version_models.values()),

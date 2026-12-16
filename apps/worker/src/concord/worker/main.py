@@ -4,7 +4,12 @@ from pathlib import Path
 
 from concord.config import SystemConfig
 from concord.storage.interface import Store
-from concord.workflows import Lifespan, build_scene_list
+from concord.workflows import (
+    Lifespan,
+    build_scene_list,
+    process_goes_day,
+    process_goes_scene
+)
 from hatchet_sdk import Hatchet
 
 
@@ -43,7 +48,9 @@ worker = hatchet.worker(
     name='concord-worker',
     slots=1,
     workflows=[
-        build_scene_list
+        build_scene_list,
+        process_goes_day,
+        process_goes_scene
     ],
     lifespan=lifespan
 )

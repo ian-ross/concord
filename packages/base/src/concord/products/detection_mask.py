@@ -10,8 +10,9 @@ import numpy as np
 import pandas as pd
 from concord.enums import Platform, Region, Sensor
 from concord.grid import LCC_GRID
+from concord.storage.interface import Store
 from concord.utils import tstr
-from pydantic import BaseModel
+from pydantic import BaseModel, Field
 from pyresample.geometry import AreaDefinition
 from rasterio import open as rasterio_open
 from rasterio.shutil import copy
@@ -22,7 +23,7 @@ from skimage.measure import label
 
 from .area_info import AreaInfo
 from .base import FileBackedDataProduct
-from .outlines import DetectionOutline, DetectionOutlines
+from .detection_outlines import DetectionOutline, DetectionOutlines
 
 logger = logging.getLogger(__name__)
 
@@ -59,7 +60,7 @@ class DetectionMask(FileBackedDataProduct):
     region: Region
     area_info: AreaInfo | None = None
     scene_time: datetime
-    mask: list[DetectionComponent]
+    mask: list[DetectionComponent] = Field(default_factory=list)
 
     def to_dataframe(self) -> pd.DataFrame:
         """Convert the detection mask to a pandas DataFrame."""
@@ -72,6 +73,19 @@ class DetectionMask(FileBackedDataProduct):
                     'pixel_y': pixel[1]
                 })
         return pd.DataFrame(rows)
+
+    def fill_from_store(self, store: Store) -> None:
+        with tempfile.TemporaryDirectory() as tmp_dir:
+            tmp_file = Path(tmp_dir) / 'mask.parquet'
+            store.retrieve_file(self.path, tmp_file)
+            df = pd.read_parquet(tmp_file)
+            self.mask = [
+                DetectionComponent(
+                    component_id=cast(int, component_id),
+                    pixels=list(zip(group['pixel_x'], group['pixel_y']))
+                )
+                for component_id, group in df.groupby('component_id')
+            ]
 
     @property
     def path(self) -> Path:

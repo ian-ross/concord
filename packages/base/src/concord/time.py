@@ -56,8 +56,11 @@ class TimeSequence:
 class TimeList:
     """A list of datetimes, compressed into sequences of regularly spaced times."""
 
-    def __init__(self, times: Sequence[datetime]):
+    def __init__(self, times: Sequence[datetime] | None = None):
         self.sequences: list[TimeSequence] = []
+        if times is None:
+            return
+
         sorted_times = sorted(times)
         index = 0
 
@@ -131,6 +134,19 @@ class TimeList:
             if item in sequence:
                 return True
         return False
+
+    def __getitem__(self, index: int) -> datetime:
+        if index < 0:
+            index += len(self)
+        if index < 0 or index >= len(self):
+            raise IndexError("index out of range")
+
+        for sequence in self.sequences:
+            if index < len(sequence):
+                return list(sequence)[index]
+            index -= len(sequence)
+
+        raise IndexError("index out of range")
 
     def __add__(self, other: TimeList) -> TimeList:
         return TimeList.from_sequences(self.sequences + other.sequences)

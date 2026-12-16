@@ -9,8 +9,7 @@ from concord.composites import composite_dependencies
 from concord.enums import Platform, Region, Sensor
 from concord.grid import LCC_GRID
 from concord.instruments import Detector
-from concord.products.composite import Composite
-from concord.products.detections import DetectionMask, DetectionOutlines
+from concord.products import Composite, DetectionMask, DetectionOutlines
 from concord.time import TimeList
 from concord.versions import VersionedComponent, Versions
 from pydantic import BaseModel
