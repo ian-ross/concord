@@ -14,7 +14,7 @@ from concord.storage.local.models import VersionSet as VersionSetModel
 from concord.storage.local.models.versions import version_set_versions
 from concord.time import TimeList, utc_datetime
 from concord.versions import VersionedComponent, Versions
-from sqlalchemy import Table, create_engine, func, select
+from sqlalchemy import Engine, Table, func, select
 from sqlalchemy.orm import selectinload, sessionmaker
 
 
@@ -64,10 +64,21 @@ def test_store_uses_system_config_directly(
     )
 
 
-def test_put_stores_scene_list_with_its_versions():
-    engine = create_engine("sqlite://")
+def test_version_set_contents_key_is_independent_of_mapping_order():
+    first = Versions({
+        VersionedComponent.SOFTWARE: "1.2.3",
+        VersionedComponent.GOES_DATA_PREPARATION: "4.5.6",
+    })
+    second = Versions(dict(reversed(list(first.items()))))
+
+    assert VersionSetModel.calc_contents_key(
+        first
+    ) == VersionSetModel.calc_contents_key(second)
+
+
+def test_put_stores_scene_list_with_its_versions(postgres_engine: Engine):
     Base.metadata.create_all(
-        engine,
+        postgres_engine,
         tables=[
             cast(Table, VersionModel.__table__),
             cast(Table, VersionSetModel.__table__),
@@ -77,7 +88,7 @@ def test_put_stores_scene_list_with_its_versions():
     )
 
     store = object.__new__(WritableStore)
-    store.session = sessionmaker(engine)
+    store.session = sessionmaker(postgres_engine)
     versions = Versions({
         VersionedComponent.SOFTWARE: "1.2.3",
         VersionedComponent.GOES_DATA_PREPARATION: "4.5.6",
@@ -135,6 +146,9 @@ def test_put_stores_scene_list_with_its_versions():
         assert stored.day == product.day
         assert stored.scene_times.sequences == product.scene_times.sequences
         assert stored.versions == versions
+        assert stored.version_set.contents_key == (
+            VersionSetModel.calc_contents_key(versions)
+        )
 
         assert stored_scene_lists[0].version_set_id == (
             stored_scene_lists[1].version_set_id

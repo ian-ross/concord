@@ -4,13 +4,12 @@ import logging
 import tempfile
 from datetime import datetime
 from pathlib import Path
-from typing import cast
+from typing import TYPE_CHECKING, cast
 
 import numpy as np
 import pandas as pd
 from concord.enums import Platform, Region, Sensor
 from concord.grid import LCC_GRID
-from concord.storage.interface import Store
 from concord.utils import tstr
 from pydantic import BaseModel, Field
 from pyresample.geometry import AreaDefinition
@@ -24,6 +23,9 @@ from skimage.measure import label
 from .area_info import AreaInfo
 from .base import FileBackedDataProduct
 from .detection_outlines import DetectionOutline, DetectionOutlines
+
+if TYPE_CHECKING:
+    from concord.storage.interface import Store
 
 logger = logging.getLogger(__name__)
 
@@ -91,8 +93,8 @@ class DetectionMask(FileBackedDataProduct):
     def path(self) -> Path:
         return (
             Path('detection-masks') /
-            self.platform.path_value /
             self.sensor.path_value /
+            self.platform.path_value /
             self.region.path_value /
             self.scene_time.strftime('%Y-%m-%d') /
             tstr(self.scene_time, 'parquet')

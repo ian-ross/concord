@@ -23,6 +23,7 @@ async def lifespan() -> AsyncGenerator[Lifespan, None]:
 
     config_path = Path(config_path_str)
     config = SystemConfig.from_toml(config_path)
+    os.environ['TMPDIR'] = str(config.tmp_dir)
     store: Store | None = None
     match store_type:
         case 'local':

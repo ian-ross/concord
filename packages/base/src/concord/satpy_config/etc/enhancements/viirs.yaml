@@ -1,0 +1,29 @@
+enhancements:
+  human_optimized_contrail_viirs:
+    standard_name: human_optimized_contrail
+    sensor: viirs
+    operations:
+      - name: stretch
+        method: !!python/name:satpy.enhancements.contrast.stretch
+        kwargs:
+          stretch: crude
+          min_stretch:
+            - 0.9693530579144082
+            - -0.013570965469571261
+            - 12.488605643240662
+          max_stretch:
+            - 2.4791983517591394
+            - 3.408269973718179
+            - 46.8882661741454
+      - name: clip
+        method: !!python/name:satpy.enhancements.contrast.piecewise_linear_stretch
+        kwargs:
+          xp: [0.0, 1.0]
+          fp: [0.0, 1.0]
+      - name: gamma
+        method: !!python/name:satpy.enhancements.contrast.gamma
+        kwargs:
+          gamma:
+            - 2.4387759018792536
+            - 1.0769613492611676
+            - 0.9411365807650028

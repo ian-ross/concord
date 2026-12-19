@@ -7,6 +7,7 @@ from alembic import context
 from concord.config import SystemConfig
 from concord.storage.local.models.types import AreaInfoJSON, TimeListJSON
 from sqlalchemy import create_engine, pool
+from geoalchemy2 import alembic_helpers
 
 # this is the Alembic Config object, which provides
 # access to the values within the .ini file in use.
@@ -34,9 +35,13 @@ migration_config = SystemConfig.from_toml(
 # Exclude PostGIS spatial_ref_sys table from migrations. (Other PostGIS
 # entities are implemented as views, so Alembic normally won't touch them.)
 def include_object(obj, name, type_, reflected, compare_to):
-    return not (
+    if (
         type_ == 'table' and reflected and compare_to is None and
         name == 'spatial_ref_sys' and obj.schema in (None, 'public')
+    ):
+        return False
+    return alembic_helpers.include_object(
+        obj, name, type_, reflected, compare_to
     )
 
 
@@ -51,7 +56,7 @@ def render_item(type_, obj, autogen_context):
             'from concord.storage.local.models.types import AreaInfoJSON'
         )
         return "AreaInfoJSON()"
-    return False
+    return alembic_helpers.render_item(type_, obj, autogen_context)
 
 
 def run_migrations_offline() -> None:
@@ -72,7 +77,8 @@ def run_migrations_offline() -> None:
         literal_binds=True,
         dialect_opts={'paramstyle': 'named'},
         include_object=include_object,
-        render_item=render_item
+        render_item=render_item,
+        process_revision_directives=alembic_helpers.writer
     )
 
     with context.begin_transaction():
@@ -96,7 +102,8 @@ def run_migrations_online() -> None:
             connection=connection,
             target_metadata=target_metadata,
             include_object=include_object,
-            render_item=render_item
+            render_item=render_item,
+            process_revision_directives=alembic_helpers.writer
         )
 
         with context.begin_transaction():

@@ -20,6 +20,7 @@ class VersionedComponent(str, Enum):
     VIIRS_DATA_PREPARATION = 'viirs_data_preparation'
     VIIRS_DETECTION_MODEL = 'viirs_detection_model'
     ATTRIBUTION_MODEL = 'attribution_model'
+    BASE_COMPOSITE_NAMES = 'base_composite_names'
 
 
 class Versions(RootModel[dict[VersionedComponent, Version]]):
@@ -35,7 +36,8 @@ class Versions(RootModel[dict[VersionedComponent, Version]]):
             VersionedComponent.GOES_ABI_DETECTION_MODEL: 'mcast-2.1',
             VersionedComponent.VIIRS_DATA_PREPARATION: '1.0.0',
             VersionedComponent.VIIRS_DETECTION_MODEL: 'mcast-2.1',
-            VersionedComponent.ATTRIBUTION_MODEL: '1.0.0'
+            VersionedComponent.ATTRIBUTION_MODEL: '1.0.0',
+            VersionedComponent.BASE_COMPOSITE_NAMES: 'ash,human',
         })
 
     def __getitem__(self, key: VersionedComponent) -> Version:
@@ -43,6 +45,18 @@ class Versions(RootModel[dict[VersionedComponent, Version]]):
 
     def __setitem__(self, key: VersionedComponent, value: Version) -> None:
         self.root[key] = value
+
+    def items(self):
+        return self.root.items()
+
+    def to_dict(self):
+        return dict(self.root)
+
+    def components(self) -> list[tuple[VersionedComponent, Version]]:
+        return sorted(
+            self.to_dict().items(),
+            key=lambda item: item[0].name,
+        )
 
 
 def concord_version() -> Version:

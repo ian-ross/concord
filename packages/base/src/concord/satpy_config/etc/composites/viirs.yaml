@@ -1,0 +1,23 @@
+sensor_name: visir/viirs
+
+composites:
+  human:
+    description: >
+      Human-optimized contrail RGB for VIIRS. M15 and M16 provide the
+      closest useful split-window pair to ABI C13 and C14, while M13 and
+      M16 are the closest VIIRS matches for ABI C07 and C16.
+    compositor: !!python/name:satpy.composites.core.GenericCompositor
+    prerequisites:
+      - compositor: !!python/name:satpy.composites.arithmetic.DifferenceCompositor
+        prerequisites:
+          - name: M15
+          - name: M16
+      - compositor: !!python/name:satpy.composites.arithmetic.DifferenceCompositor
+        prerequisites:
+          - name: M15
+          - name: M16
+      - compositor: !!python/name:satpy.composites.arithmetic.DifferenceCompositor
+        prerequisites:
+          - name: M13
+          - name: M16
+    standard_name: human_optimized_contrail

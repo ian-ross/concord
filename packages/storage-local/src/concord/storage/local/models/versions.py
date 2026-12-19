@@ -1,4 +1,5 @@
-from datetime import datetime
+import json
+from datetime import UTC, datetime
 
 import concord.versions
 from sqlalchemy import Column, ForeignKey, Table, UniqueConstraint
@@ -40,15 +41,32 @@ class Version(Base):
 class VersionSet(Base):
     """Database model for a set of component versions."""
     __tablename__ = 'version_sets'
+    __table_args__ = (
+        UniqueConstraint(
+            'contents_key',
+            name='uq_version_sets_contents_key',
+        ),
+    )
 
     id: Mapped[intpk]
-    created_at: Mapped[datetime] = mapped_column(nullable=False)
-    updated_at: Mapped[datetime] = mapped_column(nullable=False)
+    contents_key: Mapped[str] = mapped_column(nullable=False)
+    created_at: Mapped[datetime] = mapped_column(
+        nullable=False, default=lambda: datetime.now(UTC)
+    )
     versions: Mapped[list[Version]] = relationship(
         secondary=version_set_versions,
         back_populates='version_sets',
         passive_deletes=True,
     )
+
+    @staticmethod
+    def calc_contents_key(versions: concord.versions.Versions) -> str:
+        """Return a stable database key for a set of component versions."""
+        contents = sorted(
+            (component.name, version)
+            for component, version in versions.items()
+        )
+        return json.dumps(contents, separators=(',', ':'))
 
 
 class VersionMixin:

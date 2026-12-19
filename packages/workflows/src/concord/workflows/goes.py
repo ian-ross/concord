@@ -1,3 +1,5 @@
+# TODO: Figure out better task timeouts.
+
 import logging
 import tempfile
 from datetime import date, datetime, timedelta
@@ -9,13 +11,13 @@ from concord.instruments.goes_abi import PipelineInput, PipelineOutput, pipeline
 from concord.products import SceneList
 from concord.storage.interface import WritableStore
 from concord.time import TimeList
-from hatchet_sdk import Context, Hatchet
+from hatchet_sdk import Context
 from pydantic import BaseModel
 
 from .lifespan import Lifespan
+from .client import hatchet
 
 logger = logging.getLogger(__name__)
-hatchet = Hatchet()
 
 
 class GOESDayProcessingInput(BaseModel):
@@ -33,8 +35,13 @@ class GOESProcessingOutput(BaseModel):
     success: bool
 
 
-@hatchet.task(name='process_goes_scene', input_validator=GOESSceneProcessingInput)
-async def process_goes_scene(
+@hatchet.task(
+    name='process_goes_scene',
+    input_validator=GOESSceneProcessingInput,
+    execution_timeout=timedelta(minutes=15),
+    schedule_timeout=timedelta(hours=3)
+)
+def process_goes_scene(
         task_input: GOESSceneProcessingInput,
         ctx: Context
 ) -> GOESProcessingOutput:
@@ -121,6 +128,7 @@ def _purge_partial_output(
 
 def _save_composites(pipeline_output: PipelineOutput, store: WritableStore) -> None:
     for composite, composite_path in pipeline_output.composites.values():
+        store.put(composite)
         store.save_file(local_path=composite_path, store_path=composite.path)
 
 
@@ -147,7 +155,12 @@ def _save_contrail_outlines(
     store.put(pipeline_output.detection_outlines)
 
 
-@hatchet.durable_task(name='process_goes_day', input_validator=GOESDayProcessingInput)
+@hatchet.durable_task(
+    name='process_goes_day',
+    input_validator=GOESDayProcessingInput,
+    execution_timeout=timedelta(hours=24),
+    schedule_timeout=timedelta(hours=3)
+)
 async def process_goes_day(
         task_input: GOESDayProcessingInput,
         ctx: Context
@@ -181,4 +194,6 @@ async def process_goes_day(
         )
         for scene_time in conus_scene_list.scene_times
     ]
-    await process_goes_scene.aio_run_many(scene_children)
+    await process_goes_scene.aio_run_many(
+        scene_children, wait_for_result=False
+    )

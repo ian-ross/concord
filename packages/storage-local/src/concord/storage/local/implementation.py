@@ -1,6 +1,6 @@
 import logging
 import shutil
-from datetime import UTC, date, datetime
+from datetime import date
 from pathlib import Path
 from typing import cast
 
@@ -9,10 +9,10 @@ from concord.config import SystemConfig
 from concord.products.base import DataProduct
 from concord.storage import interface
 from concord.storage.local import models
-from concord.storage.local.models.versions import version_set_versions
 from concord.time import DayList
 from concord.versions import Versions
-from sqlalchemy import Select, and_, create_engine, func, or_, select
+from sqlalchemy import Select, create_engine, select, tuple_
+from sqlalchemy.dialects.postgresql import insert as postgresql_insert
 from sqlalchemy.orm import Session, selectinload, sessionmaker
 
 logger = logging.getLogger(__name__)
@@ -168,73 +168,58 @@ class WritableStore(interface.WritableStore, Store):
     ) -> models.VersionSet:
         if version is None:
             version = Versions.current()
-        requested_versions = dict(version.root)
 
-        version_count = (
-            select(func.count(version_set_versions.c.version_id))
-            .where(
-                version_set_versions.c.version_set_id == models.VersionSet.id
+        requested_items = version.components()
+        if requested_items:
+            session.execute(
+                postgresql_insert(models.Version)
+                .values([
+                    {'component': component, 'version': value}
+                    for component, value in requested_items
+                ])
+                .on_conflict_do_nothing(
+                    index_elements=[
+                        models.Version.component,
+                        models.Version.version,
+                    ]
+                )
             )
-            .correlate(models.VersionSet)
-            .scalar_subquery()
+            version_models = session.scalars(
+                select(models.Version).where(
+                    tuple_(
+                        models.Version.component,
+                        models.Version.version,
+                    ).in_(requested_items)
+                )
+            ).all()
+        else:
+            version_models = []
+
+        version_models_by_key = {
+            (item.component, item.version): item
+            for item in version_models
+        }
+        if len(version_models_by_key) != len(requested_items):
+            raise RuntimeError('Failed to ensure all component versions')
+
+        contents_key = models.VersionSet.calc_contents_key(version)
+        session.execute(
+            postgresql_insert(models.VersionSet)
+            .values(contents_key=contents_key)
+            .on_conflict_do_nothing(
+                index_elements=[models.VersionSet.contents_key]
+            )
         )
-        matches = [
-            select(version_set_versions.c.version_id)
-            .join(
-                models.Version,
-                models.Version.id == version_set_versions.c.version_id,
-            )
-            .where(
-                version_set_versions.c.version_set_id == models.VersionSet.id,
-                models.Version.component == component,
-                models.Version.version == value,
-            )
-            .correlate(models.VersionSet)
-            .exists()
-            for component, value in requested_versions.items()
-        ]
-        statement = (
+        version_set = session.scalar(
             select(models.VersionSet)
             .options(selectinload(models.VersionSet.versions))
-            .where(version_count == len(requested_versions), *matches)
-            .order_by(models.VersionSet.id)
-            .limit(1)
+            .where(models.VersionSet.contents_key == contents_key)
         )
-        version_set = session.scalar(statement)
-        if version_set is not None:
-            return version_set
+        if version_set is None:
+            raise RuntimeError('Failed to ensure version set')
 
-        version_conditions = [
-            and_(
-                models.Version.component == component,
-                models.Version.version == value,
-            )
-            for component, value in requested_versions.items()
+        version_set.versions = [
+            version_models_by_key[item]
+            for item in requested_items
         ]
-        existing_versions = (
-            session.scalars(
-                select(models.Version).where(or_(*version_conditions))
-            ).all()
-            if version_conditions
-            else []
-        )
-        version_models = {
-            (existing.component, existing.version): existing
-            for existing in existing_versions
-        }
-        for component, value in requested_versions.items():
-            key = (component, value)
-            if key not in version_models:
-                version_models[key] = models.Version(
-                    component=component,
-                    version=value,
-                )
-
-        now = datetime.now(UTC)
-        version_set = models.VersionSet(
-            created_at=now,
-            updated_at=now,
-            versions=list(version_models.values()),
-        )
-        session.add(version_set)
         return version_set

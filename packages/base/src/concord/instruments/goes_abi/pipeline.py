@@ -2,25 +2,20 @@ from __future__ import annotations
 
 import logging
 from datetime import datetime
-from importlib.resources import files
 from pathlib import Path
 
-from concord.composites import composite_dependencies
 from concord.enums import Platform, Region, Sensor
 from concord.grid import LCC_GRID
-from concord.instruments import Detector
 from concord.products import Composite, DetectionMask, DetectionOutlines
 from concord.time import TimeList
 from concord.versions import VersionedComponent, Versions
 from pydantic import BaseModel
 
+from ..utils import load_detector, required_channels
 from .blend import blend_scenes
 from .data import load_goes_abi_scene
 
 logger = logging.getLogger(__name__)
-
-DETECTION_MODEL_DIR = files('concord.assets') / 'models' / 'goes-abi-detection'
-
 
 class PipelineInput(BaseModel):
     tmp_dir: Path
@@ -57,32 +52,33 @@ def pipeline(
     )
 
     # Load detection model.
-    model_dir = (
-        DETECTION_MODEL_DIR /
+    logger.info(
+        'Loading detection model "%s"',
         versions[VersionedComponent.GOES_ABI_DETECTION_MODEL]
     )
-    logger.info('Loading detection model from %s', model_dir)
-    detector = Detector.load(model_dir)
+    detector = load_detector(Sensor.ABI, versions)
+
+    # Identify required channels: all composites plus the detector.
+    channels = required_channels(Sensor.ABI, versions)
 
     # Set up Satpy scenes to pull the necessary GOES ABI files from S3.
     conus_scene = load_goes_abi_scene(
         platform=input.platform,
         region=Region.GOES_ABI_CONUS,
-        scene_time=conus_scene_time
+        scene_time=conus_scene_time,
+        channels=channels,
+        tmp_dir=input.tmp_dir
     )
     full_disk_scene = load_goes_abi_scene(
         platform=input.platform,
         region=Region.GOES_ABI_FULL_DISK,
-        scene_time=full_disk_scene_time
+        scene_time=full_disk_scene_time,
+        channels=channels,
+        tmp_dir=input.tmp_dir
     )
 
     # Blend full disk and CONUS data, including channels needed for all
     # composites and the detection model.
-    channels = (
-        composite_dependencies(Sensor.ABI, 'ash') |
-        composite_dependencies(Sensor.ABI, 'human') |
-        detector.channels
-    )
     logger.info('Blending channels: %s', ', '.join(channels))
     blended_scene = blend_scenes(full_disk_scene, conus_scene, channels)
 

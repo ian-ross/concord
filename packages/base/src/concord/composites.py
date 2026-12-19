@@ -13,7 +13,7 @@ SENSOR_NAMES = {
 
 
 def composite_dependencies(
-        sensor: Sensor, name: str, include_optional: bool = False
+        sensor: Sensor, name: str
 ) -> set[str]:
     loaded_composites, _, _ = load_compositor_configs_for_sensor(
         SENSOR_NAMES[sensor]
@@ -37,10 +37,6 @@ def composite_dependencies(
 
         for prereq in comp.attrs['prerequisites']:
             yield from expand(prereq)
-
-        if include_optional:
-            for prereq in comp.attrs['optional_prerequisites']:
-                yield from expand(prereq)
 
     if name not in by_name:
         raise KeyError(name)

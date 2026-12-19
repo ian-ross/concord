@@ -1,14 +1,25 @@
-DROP DATABASE concord;
-DROP DATABASE hatchet;
+DROP DATABASE IF EXISTS concord;
+DROP DATABASE IF EXISTS concord_test;
+DROP DATABASE IF EXISTS hatchet;
+
 CREATE DATABASE concord;
+CREATE DATABASE concord_test;
 CREATE DATABASE hatchet;
+
 ALTER DATABASE concord SET TIMEZONE = 'UTC';
+ALTER DATABASE concord_test SET TIMEZONE = 'UTC';
 ALTER DATABASE hatchet SET TIMEZONE = 'UTC';
+
 GRANT ALL ON DATABASE concord TO concord;
+GRANT ALL ON DATABASE concord_test TO concord_test;
 GRANT ALL ON DATABASE hatchet TO hatchet;
-\c hatchet
-GRANT ALL ON SCHEMA PUBLIC TO hatchet;
+
 \c concord
 GRANT ALL ON SCHEMA PUBLIC TO concord;
 CREATE EXTENSION postgis;
+\c concord_test
+GRANT ALL ON SCHEMA PUBLIC TO concord_test;
+CREATE EXTENSION postgis;
+\c hatchet
+GRANT ALL ON SCHEMA PUBLIC TO hatchet;
 

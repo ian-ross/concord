@@ -37,6 +37,7 @@ def test_time_list_json_round_trip():
     with Session(engine) as session:
         session.add(
             SceneList(
+                id=1,
                 platform=Platform.GOES_19,
                 sensor=Sensor.ABI,
                 region=Region.CONCORD_CONUS,
@@ -88,6 +89,7 @@ def test_area_info_json_round_trip():
     with Session(engine) as session:
         session.add(
             DetectionMask(
+                id=1,
                 platform=Platform.GOES_19,
                 sensor=Sensor.ABI,
                 region=Region.CONCORD_CONUS,

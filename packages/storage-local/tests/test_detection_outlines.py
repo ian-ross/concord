@@ -1,13 +1,11 @@
-import os
-from collections.abc import Iterator, Sequence
-from datetime import UTC, datetime
-from pathlib import Path
+from collections.abc import Sequence
+from concurrent.futures import ThreadPoolExecutor
+from datetime import UTC, datetime, timedelta
+from threading import Barrier
 from typing import cast
-from uuid import uuid4
 
 import pytest
 from concord import products
-from concord.config import SystemConfig
 from concord.enums import Platform, Region, Sensor
 from concord.storage.local.implementation import WritableStore
 from concord.storage.local.models import Base
@@ -18,12 +16,10 @@ from concord.storage.local.models import VersionSet as VersionSetModel
 from concord.storage.local.models.versions import version_set_versions
 from concord.versions import VersionedComponent, Versions
 from shapely import Polygon
-from sqlalchemy import Engine, Table, create_engine, delete, func, select
-from sqlalchemy.exc import SQLAlchemyError
+from sqlalchemy import Engine, Table, delete, func, select
 from sqlalchemy.orm import sessionmaker
 
 SCENE_TIME = datetime(2025, 1, 2, 3, 4, 5, tzinfo=UTC)
-DATABASE_SCENE_TIME = SCENE_TIME.replace(tzinfo=None)
 
 MODEL_TABLES: Sequence[Table] = (
     cast(Table, VersionModel.__table__),
@@ -34,53 +30,17 @@ MODEL_TABLES: Sequence[Table] = (
 )
 
 
-def _database_url():
-    if url := os.environ.get("CONCORD_TEST_DATABASE_URL"):
-        return url
-
-    config_path = os.environ.get("CONCORD_CONFIG")
-    if config_path is None:
-        pytest.skip(
-            "Set CONCORD_TEST_DATABASE_URL or CONCORD_CONFIG to run PostGIS tests"
-        )
-
-    config = SystemConfig.from_toml(Path(config_path))
-    return config.storage.local.db_url
-
-
 @pytest.fixture
-def postgis_engine() -> Iterator[Engine]:
-    database_url = _database_url()
-    admin_engine = create_engine(database_url)
-
-    try:
-        with admin_engine.connect() as connection:
-            postgis_version = connection.exec_driver_sql(
-                "SELECT extversion FROM pg_extension WHERE extname = 'postgis'"
-            ).scalar_one_or_none()
-    except SQLAlchemyError as error:
-        admin_engine.dispose()
-        pytest.skip(f"PostgreSQL is not available: {error}")
-
+def postgis_engine(postgres_engine: Engine) -> Engine:
+    with postgres_engine.connect() as connection:
+        postgis_version = connection.exec_driver_sql(
+            "SELECT extversion FROM pg_extension WHERE extname = 'postgis'"
+        ).scalar_one_or_none()
     if postgis_version is None:
-        admin_engine.dispose()
         pytest.skip("The test database does not have PostGIS installed")
 
-    schema = f"concord_test_{uuid4().hex}"
-    with admin_engine.begin() as connection:
-        connection.exec_driver_sql(f'CREATE SCHEMA "{schema}"')
-
-    base_engine = create_engine(database_url)
-    engine = base_engine.execution_options(schema_translate_map={None: schema})
-
-    try:
-        Base.metadata.create_all(engine, tables=MODEL_TABLES)
-        yield engine
-    finally:
-        base_engine.dispose()
-        with admin_engine.begin() as connection:
-            connection.exec_driver_sql(f'DROP SCHEMA IF EXISTS "{schema}" CASCADE')
-        admin_engine.dispose()
+    Base.metadata.create_all(postgres_engine, tables=MODEL_TABLES)
+    return postgres_engine
 
 
 def _make_product(
@@ -117,8 +77,7 @@ def test_detection_outlines_model_round_trip():
         [products.DetectionOutline(component_id=7, geometry=geometry)]
     )
     version_set = VersionSetModel(
-        created_at=datetime.now(UTC),
-        updated_at=datetime.now(UTC),
+        contents_key=VersionSetModel.calc_contents_key(product.versions),
         versions=[
             VersionModel(
                 component=VersionedComponent.SOFTWARE,
@@ -164,7 +123,7 @@ def test_put_and_get_detection_outlines_round_trip(postgis_engine: Engine):
             products.DetectionOutline(component_id=7, geometry=geometries[7]),
             products.DetectionOutline(component_id=3, geometry=geometries[3]),
         ],
-        scene_time=DATABASE_SCENE_TIME,
+        scene_time=SCENE_TIME,
     )
     store = _make_store(postgis_engine)
 
@@ -193,9 +152,33 @@ def test_put_and_get_detection_outlines_round_trip(postgis_engine: Engine):
         )
 
 
+def test_parallel_puts_share_versions_and_version_set(postgis_engine: Engine):
+    worker_count = 8
+    barrier = Barrier(worker_count)
+
+    def put_product(index: int) -> None:
+        product = _make_product(
+            [],
+            scene_time=SCENE_TIME + timedelta(seconds=index),
+        )
+        barrier.wait()
+        _make_store(postgis_engine).put(product)
+
+    with ThreadPoolExecutor(max_workers=worker_count) as executor:
+        list(executor.map(put_product, range(worker_count)))
+
+    with _make_store(postgis_engine).session() as session:
+        assert session.scalar(select(func.count(VersionModel.id))) == 1
+        assert session.scalar(select(func.count(VersionSetModel.id))) == 1
+        assert (
+            session.scalar(select(func.count(DetectionOutlinesModel.id)))
+            == worker_count
+        )
+
+
 def test_put_and_get_empty_detection_outline_collection(postgis_engine: Engine):
     product = _make_product(
-        [], scene_time=datetime(2025, 1, 2, 3, 5, 5, tzinfo=UTC).replace(tzinfo=None)
+        [], scene_time=datetime(2025, 1, 2, 3, 5, 5, tzinfo=UTC)
     )
     store = _make_store(postgis_engine)
 
@@ -228,7 +211,7 @@ def test_deleting_parent_cascades_to_detection_outline_rows(
                 ),
             )
         ],
-        scene_time=DATABASE_SCENE_TIME,
+        scene_time=SCENE_TIME,
     )
     store = _make_store(postgis_engine)
     store.put(product)
