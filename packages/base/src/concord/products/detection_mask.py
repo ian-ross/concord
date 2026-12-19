@@ -44,8 +44,8 @@ class DetectionComponent(BaseModel):
         """Return a canonical unique ID for this DetectionComponent, based on
         the containing DetectionMask product."""
         return (
-            f'{detection_mask.platform.path_value}/'
             f'{detection_mask.sensor.path_value}/'
+            f'{detection_mask.platform.path_value}/'
             f'{detection_mask.region.path_value}/'
             f'{tstr(detection_mask.scene_time)}/'
             f'{self.component_id}'
