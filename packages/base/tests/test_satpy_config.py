@@ -1,9 +1,11 @@
 from importlib.resources import files
 from typing import cast
+from unittest.mock import Mock
 
 import numpy as np
 import pytest
 import xarray as xr
+from concord import composites as composites_module
 from concord.composites import composite_dependencies
 from concord.enums import Sensor
 from satpy._config import get_entry_points_config_dirs
@@ -40,6 +42,43 @@ def test_human_composite_dependencies():
     assert composite_dependencies(Sensor.VIIRS, 'human') == {
         'M13', 'M15', 'M16'
     }
+
+
+class CompositeKey:
+    def __init__(self, name: str):
+        self.name = name
+
+    def __getitem__(self, key: str):
+        if key != 'name':
+            raise KeyError(key)
+        return self.name
+
+
+def test_composite_dependencies_rejects_non_string_and_missing_dependencies(
+    monkeypatch,
+):
+    composites = {
+        CompositeKey('root'): Mock(
+            attrs={
+                'prerequisites': [
+                    DataQuery(name='nested'),
+                    {'wavelength': 10.8},
+                ]
+            }
+        ),
+        CompositeKey('nested'): Mock(attrs={'prerequisites': ['C13']}),
+    }
+    monkeypatch.setattr(
+        composites_module,
+        'load_compositor_configs_for_sensor',
+        lambda sensor: (composites, {}, {}),
+    )
+
+    with pytest.raises(ValueError, match='Non-string dependency'):
+        composite_dependencies(Sensor.ABI, 'root')
+
+    with pytest.raises(KeyError, match='missing'):
+        composite_dependencies(Sensor.ABI, 'missing')
 
 
 def test_abi_human_composite_channel_arithmetic():

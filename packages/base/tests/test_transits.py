@@ -169,6 +169,74 @@ def test_transit_finder_rejects_empty_time_window():
         list(finder("TEST", start, start, box))
 
 
+def test_find_boundary_times_skips_longitude_edges_for_global_extent():
+    start = utc_datetime(2026, 1, 1)
+    finder = TransitFinder(Mock())
+    positions = {
+        start: (170.0, 0.0, 0.0),
+        start + timedelta(seconds=1): (-170.0, 0.0, 0.0),
+    }
+    extent = Extent(north=5, south=-5, east=180, west=-180)
+
+    assert finder._find_boundary_times(
+        [start, start + timedelta(seconds=1)],
+        positions,  # type: ignore[arg-type]
+        extent,
+    ) == []
+
+
+def test_bisect_time_handles_endpoints_exact_roots_and_tolerance():
+    start = utc_datetime(2026, 1, 1)
+    finder = TransitFinder(Mock(), time_tolerance=timedelta(milliseconds=10))
+    end = start + timedelta(seconds=1)
+
+    assert finder._bisect_time(start, end, 0.0, 1.0, lambda time: 1.0) == start
+    assert finder._bisect_time(start, end, -1.0, 0.0, lambda time: -1.0) == end
+    assert finder._bisect_time(
+        start,
+        end,
+        -0.5,
+        0.5,
+        lambda time: (time - start).total_seconds() - 0.5,
+    ) == start + timedelta(milliseconds=500)
+
+    approximate = finder._bisect_time(
+        start,
+        end,
+        -0.3,
+        0.7,
+        lambda time: (time - start).total_seconds() - 0.3,
+    )
+    assert approximate == pytest.approx(
+        start + timedelta(milliseconds=300),
+        abs=timedelta(milliseconds=10),
+    )
+
+
+def test_inside_intervals_skips_short_cuts_and_merges_adjacent_intervals():
+    start = utc_datetime(2026, 1, 1)
+    finder = TransitFinder(Mock(), time_tolerance=timedelta(milliseconds=10))
+    positions = {
+        start + timedelta(milliseconds=505): (0.0, 0.0, 0.0),
+        start + timedelta(seconds=1, milliseconds=500): (0.0, 0.0, 0.0),
+    }
+
+    result = finder._inside_intervals(
+        [
+            start,
+            start + timedelta(milliseconds=10),
+            start + timedelta(seconds=1),
+            start + timedelta(seconds=2),
+        ],
+        positions,  # type: ignore[arg-type]
+        Extent(north=1, south=-1, east=1, west=-1),
+    )
+
+    assert result == [
+        (start + timedelta(milliseconds=10), start + timedelta(seconds=2))
+    ]
+
+
 def test_direction_detects_descending_motion():
     time = utc_datetime(2026, 1, 1)
     positions = {

@@ -357,3 +357,51 @@ def test_time_list_pydantic_json_schema_uses_time_sequences():
 def test_time_list_pydantic_rejects_invalid_sequences(sequence):
     with pytest.raises(ValidationError):
         TimeListModel.model_validate({"times": [sequence]})
+
+
+def test_time_sequence_membership_covers_empty_singleton_and_regular_sequences():
+    start = utc_datetime(2024, 1, 1)
+    empty = TimeSequence(start, length=0)
+    singleton = TimeSequence(start)
+    regular = TimeSequence(start, length=3, step=timedelta(minutes=5))
+
+    assert start not in empty
+    assert start in singleton
+    assert start + timedelta(seconds=1) not in singleton
+    assert start - timedelta(minutes=5) not in regular
+    assert start + timedelta(minutes=10) in regular
+    assert start + timedelta(minutes=7) not in regular
+    assert start + timedelta(minutes=15) not in regular
+
+
+def test_time_list_indexing_addition_membership_and_nearest():
+    start = utc_datetime(2024, 1, 1)
+    first = TimeList([
+        start,
+        start + timedelta(minutes=5),
+        start + timedelta(minutes=10),
+    ])
+    second = TimeList([start + timedelta(minutes=30)])
+    combined = first + second
+
+    assert start + timedelta(minutes=5) in first
+    assert start + timedelta(minutes=6) not in first
+    assert first[0] == start
+    assert first[-1] == start + timedelta(minutes=10)
+    assert combined[3] == start + timedelta(minutes=30)
+    assert combined.nearest(start + timedelta(minutes=8)) == (
+        start + timedelta(minutes=10)
+    )
+    assert TimeList().nearest(start) is None
+    with pytest.raises(IndexError, match="index out of range"):
+        _ = first[3]
+    with pytest.raises(IndexError, match="index out of range"):
+        _ = first[-4]
+
+
+def test_day_list_extends_a_regular_sequence_past_three_days():
+    days = DayList([date(2024, 1, day) for day in (1, 3, 5, 7)])
+
+    assert days.sequences == [
+        DaySequence(date(2024, 1, 1), length=4, step=2)
+    ]

@@ -64,6 +64,12 @@ def _make_store(engine: Engine) -> WritableStore:
     return store
 
 
+def test_detection_outlines_find_builds_query():
+    product = _make_product([])
+
+    assert DetectionOutlinesModel.find(product).whereclause is not None
+
+
 def test_detection_outlines_model_round_trip():
     geometry = Polygon(
         [

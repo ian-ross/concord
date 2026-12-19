@@ -1,3 +1,4 @@
+import json
 from itertools import islice
 from pathlib import Path
 from typing import cast
@@ -22,6 +23,39 @@ def make_filter(features: np.ndarray) -> StaticFeatures:
     result = object.__new__(StaticFeatures)
     result.features = features
     return result
+
+
+def test_static_features_loads_configured_archives(tmp_path: Path, monkeypatch):
+    (tmp_path / "SOURCES.json").write_text(json.dumps({
+        "vectors": [
+            {"archive": "coast.zip"},
+            {"archive": "rivers.zip"},
+        ]
+    }))
+    read_lines = Mock(side_effect=[
+        iter([{"type": "LineString", "coordinates": [(0, 0), (1, 1)]}]),
+        iter([{"type": "LineString", "coordinates": [(2, 2), (3, 3)]}]),
+    ])
+    rasterized = np.array([[True, False]])
+    rasterize_features = Mock(return_value=rasterized)
+    monkeypatch.setattr(static_module, "_read_shapefile_lines", read_lines)
+    monkeypatch.setattr(
+        static_module, "_rasterize_static_features", rasterize_features
+    )
+    grid = Mock()
+
+    result = StaticFeatures(grid=grid, feature_directory=tmp_path)
+
+    assert result.features is rasterized
+    assert [call.args[0] for call in read_lines.call_args_list] == [
+        tmp_path / "coast.zip",
+        tmp_path / "rivers.zip",
+    ]
+    assert rasterize_features.call_args.args[0] == [
+        {"type": "LineString", "coordinates": [(0, 0), (1, 1)]},
+        {"type": "LineString", "coordinates": [(2, 2), (3, 3)]},
+    ]
+    assert rasterize_features.call_args.args[1] is grid
 
 
 def test_static_features_removes_components_at_or_above_overlap_threshold():
@@ -160,6 +194,41 @@ def test_rasterize_static_features_dilates_grid_mask(monkeypatch):
         ],
     )
     rasterize.assert_called_once_with([], grid)
+
+
+def test_rasterize_static_features_dispatches_to_swath(monkeypatch):
+    swath = Swath(
+        lats=np.array([[1.0, 1.0], [0.0, 0.0]]),
+        lons=np.array([[0.0, 1.0], [0.0, 1.0]]),
+    )
+    center = np.zeros((2, 2), dtype=bool)
+    center[0, 0] = True
+    rasterize = Mock(return_value=center)
+    monkeypatch.setattr(static_module, "_rasterize_swath_features", rasterize)
+
+    result = _rasterize_static_features([], swath)
+
+    np.testing.assert_array_equal(result, [[True, True], [True, False]])
+    rasterize.assert_called_once_with([], swath)
+
+
+def test_rasterize_swath_features_returns_empty_mask_without_coordinates(monkeypatch):
+    swath = Swath(
+        lats=np.array([[1.0, 1.0], [0.0, 0.0]]),
+        lons=np.array([[0.0, 1.0], [0.0, 1.0]]),
+    )
+    area = Mock(crs=LONLAT_CRS)
+    swath_definition = Mock()
+    swath_definition.compute_optimal_bb_area.return_value = area
+    monkeypatch.setattr(
+        static_module, "SwathDefinition", Mock(return_value=swath_definition)
+    )
+
+    result = _rasterize_swath_features(
+        [{"type": "LineString", "coordinates": []}], swath
+    )
+
+    np.testing.assert_array_equal(result, np.zeros(swath.shape, dtype=bool))
 
 
 def test_rasterize_swath_features_resamples_regular_mask(monkeypatch):

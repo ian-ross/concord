@@ -1,7 +1,7 @@
 from pathlib import Path
 
 import pytest
-from concord.config import SystemConfig
+from concord.config import SystemConfig, _resolve_environment_values
 from pydantic import BaseModel, ValidationError
 
 
@@ -169,3 +169,31 @@ def test_unknown_configuration_keys_are_rejected(config_file: Path):
 def test_file_or_data_is_required():
     with pytest.raises(ValueError, match="Configuration data is required"):
         SystemConfig()
+
+
+def test_configuration_sources_cannot_be_combined(config_file: Path):
+    with pytest.raises(ValueError, match="Only one of config_file or config_data"):
+        SystemConfig(config_file=config_file, config_data={})
+
+    with pytest.raises(ValueError, match="fields cannot be combined"):
+        SystemConfig(config_file=config_file, tmp_dir="/tmp")
+
+
+def test_config_file_and_serialized_data_are_exposed(config_file: Path):
+    config = SystemConfig.from_toml(config_file)
+
+    assert config.config_file == config_file
+    assert config.config_data["tmp-dir"] == "/data/concord-scratch"
+    assert config.config_data["storage"]["api"]["api-token"] == (
+        "default-api-secret"
+    )
+
+
+def test_environment_resolution_recurses_into_lists(monkeypatch: pytest.MonkeyPatch):
+    monkeypatch.setenv("LIST_SECRET", "resolved")
+
+    assert _resolve_environment_values(["@LIST_SECRET", "@@literal", 3]) == [
+        "resolved",
+        "@literal",
+        3,
+    ]

@@ -147,6 +147,24 @@ def test_coordinate_conversions_round_trip():
     assert grid.from_lonlat(*grid.to_lonlat(lon, lat)) == pytest.approx((lon, lat))
 
 
+def test_col_indexes_trigger_calculation_when_requested_first(monkeypatch):
+    source = make_grid("source")
+    target = make_grid("target")
+    rows = np.array([[0, 0], [1, 1]])
+    cols = np.array([[0, 1], [0, 1]])
+    calculate = Mock()
+
+    def fill_indexes(requested_target):
+        source._row_indexes[requested_target] = rows
+        source._col_indexes[requested_target] = cols
+
+    calculate.side_effect = fill_indexes
+    monkeypatch.setattr(source, "_calculate_lookup_indexes", calculate)
+
+    assert source.col_indexes(target) is cols
+    calculate.assert_called_once_with(target)
+
+
 def test_lookup_indexes_are_calculated_once_and_cached(monkeypatch):
     source = make_grid("source")
     target = make_grid("target")
@@ -214,6 +232,19 @@ def test_reproject_dataset_uses_selected_two_dimensional_variables_and_keeps_tim
     assert set(result.data_vars) == {"selected", "t"}
     np.testing.assert_array_equal(result["selected"], data["selected"])
     assert result["t"].values == data["t"].values
+
+
+def test_reproject_dataset_uses_all_two_dimensional_variables_by_default():
+    source, target = matching_grids()
+    data = xr.Dataset({
+        "first": (("y", "x"), [[1, 2], [3, 4]]),
+        "second": (("y", "x"), [[5, 6], [7, 8]]),
+        "rank_one": (("z",), [9, 10]),
+    })
+
+    result = source.reproject(data, target)
+
+    assert set(result.data_vars) == {"first", "second"}
 
 
 def test_reproject_dataset_uses_default_variables():

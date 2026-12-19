@@ -64,3 +64,18 @@ def test_extent_requires_matching_scalar_or_array_inputs():
 
     with pytest.raises(ValueError, match="both be scalars or both be numpy arrays"):
         extent.contains(np.array([15]), 35)
+
+
+def test_extent_formats_and_handles_global_numpy_coordinates():
+    regional = Extent(north=20, south=10, east=40, west=30)
+    global_extent = Extent(north=20, south=10, east=180, west=-180)
+
+    assert str(regional) == "10.00:20.00,30.00:40.00"
+    assert str(global_extent) == "10.00:20.00,ALL"
+    np.testing.assert_array_equal(
+        global_extent.contains(
+            np.array([10.0, 15.0, 21.0]),
+            np.array([-10_000.0, 10_000.0, 0.0]),
+        ),
+        [True, True, False],
+    )

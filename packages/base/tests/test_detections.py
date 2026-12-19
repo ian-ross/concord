@@ -1,18 +1,22 @@
 import json
 from datetime import UTC, datetime
 from pathlib import Path
+from unittest.mock import Mock
 
 import numpy as np
+import pandas as pd
 import pytest
 import rasterio
 from concord.enums import Platform, Region, Sensor
 from concord.grid import LCC_GRID
 from concord.products import (
+    AreaInfo,
     DetectionComponent,
     DetectionMask,
     DetectionOutline,
     DetectionOutlines,
 )
+from concord.products import detection_mask as detection_mask_module
 from pyresample.geometry import AreaDefinition
 from rasterio.transform import from_bounds
 from shapely import Polygon
@@ -255,6 +259,91 @@ def test_area_definition_is_required_for_other_regions():
         detection_mask._area_definition()
 
 
+def make_small_detection_mask(
+    mask: list[DetectionComponent] | None = None,
+) -> DetectionMask:
+    area = AreaDefinition(
+        'test-area',
+        'Test area',
+        'test-area',
+        'EPSG:4326',
+        2,
+        2,
+        (0.0, 0.0, 2.0, 2.0),
+    )
+    return DetectionMask(
+        platform=Platform.GOES_19,
+        sensor=Sensor.ABI,
+        region=Region.GOES_ABI_CONUS,
+        area_info=AreaInfo.from_area(area),
+        scene_time=SCENE_TIME,
+        mask=mask or [],
+    )
+
+
+def test_detection_component_id_and_mask_paths_are_canonical():
+    detection_mask = make_small_detection_mask([
+        DetectionComponent(component_id=7, pixels=[(0, 1)])
+    ])
+
+    assert detection_mask.mask[0].unique_id(detection_mask) == (
+        'goes-abi/goes-19/goes-abi-conus/20250102T030405Z/7'
+    )
+    assert detection_mask.path == Path(
+        'detection-masks/goes-abi/goes-19/goes-abi-conus/2025-01-02/'
+        '20250102T030405Z.parquet'
+    )
+
+
+def test_detection_mask_converts_components_to_dataframe():
+    detection_mask = make_small_detection_mask([
+        DetectionComponent(component_id=2, pixels=[(0, 1), (1, 0)]),
+        DetectionComponent(component_id=5, pixels=[(1, 1)]),
+    ])
+
+    assert detection_mask.to_dataframe().to_dict('records') == [
+        {'component_id': 2, 'pixel_x': 0, 'pixel_y': 1},
+        {'component_id': 2, 'pixel_x': 1, 'pixel_y': 0},
+        {'component_id': 5, 'pixel_x': 1, 'pixel_y': 1},
+    ]
+
+
+def test_detection_mask_fills_components_from_stored_parquet(monkeypatch):
+    detection_mask = make_small_detection_mask()
+    store = Mock()
+    frame = pd.DataFrame({
+        'component_id': [2, 2, 5],
+        'pixel_x': [0, 1, 1],
+        'pixel_y': [1, 0, 1],
+    })
+    read_parquet = Mock(return_value=frame)
+    monkeypatch.setattr(detection_mask_module.pd, 'read_parquet', read_parquet)
+
+    detection_mask.fill_from_store(store)
+
+    assert detection_mask.mask == [
+        DetectionComponent(component_id=2, pixels=[(0, 1), (1, 0)]),
+        DetectionComponent(component_id=5, pixels=[(1, 1)]),
+    ]
+    store.retrieve_file.assert_called_once()
+    assert store.retrieve_file.call_args.args[0] == detection_mask.path
+    assert read_parquet.call_args.args[0].name == 'mask.parquet'
+
+
+def test_outlines_reject_empty_and_disconnected_components():
+    empty = make_small_detection_mask([
+        DetectionComponent(component_id=1, pixels=[])
+    ])
+    disconnected = make_small_detection_mask([
+        DetectionComponent(component_id=2, pixels=[(0, 0), (1, 1)])
+    ])
+
+    with pytest.raises(ValueError, match='component 1 has no pixels'):
+        empty.outlines()
+    with pytest.raises(ValueError, match='does not form a single polygon'):
+        disconnected.outlines()
+
+
 def test_write_geotiff_rejects_pixels_outside_area(tmp_path: Path):
     area = AreaDefinition(
         'test-area',
@@ -269,15 +358,7 @@ def test_write_geotiff_rejects_pixels_outside_area(tmp_path: Path):
         platform=Platform.GOES_19,
         sensor=Sensor.ABI,
         region=Region.GOES_ABI_CONUS,
-        area_info={
-            'area_id': area.area_id,
-            'description': area.description,
-            'proj_id': area.proj_id,
-            'projection': area.crs.to_wkt(),
-            'width': area.width,
-            'height': area.height,
-            'area_extent': area.area_extent,
-        },
+        area_info=AreaInfo.from_area(area),
         scene_time=SCENE_TIME,
         mask=[DetectionComponent(component_id=1, pixels=[(2, 0)])],
     )

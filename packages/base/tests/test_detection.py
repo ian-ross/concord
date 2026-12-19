@@ -97,6 +97,19 @@ def test_normalized_inputs_support_bands_and_band_differences():
     np.testing.assert_allclose(result[0, 1], [[0.0, 0.0], [0.0, 0.0]])
 
 
+def test_detector_channels_expand_band_differences():
+    detector = Detector(
+        model=AlwaysContrail(),
+        inputs=["C07", "C13-C15", "C15-C16"],
+        means=np.zeros(3, dtype=np.float32),
+        stds=np.ones(3, dtype=np.float32),
+        threshold=0.5,
+        device=torch.device("cpu"),
+    )
+
+    assert detector.channels == {"C07", "C13", "C15", "C16"}
+
+
 def test_detector_thresholds_probabilities_for_complete_scene():
     values = np.ones((5, 5), dtype=np.float32)
     values[2, 2] = np.nan

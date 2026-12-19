@@ -1,12 +1,15 @@
 from datetime import date
 from pathlib import Path
 from typing import cast
+from unittest.mock import Mock
 
 import pytest
 from concord.config import SystemConfig
 from concord.enums import Platform, Region, Sensor
+from concord.products.base import DataProduct
 from concord.products.scene_list import SceneList as SceneListProduct
-from concord.storage.local.implementation import Store, WritableStore
+from concord.storage.local import implementation as implementation_module
+from concord.storage.local.implementation import DB_MODELS, Store, WritableStore
 from concord.storage.local.models import Base
 from concord.storage.local.models import SceneList as SceneListModel
 from concord.storage.local.models import Version as VersionModel
@@ -204,3 +207,205 @@ def test_save_file_raises_when_local_path_does_not_exist(tmp_path):
     missing_file = tmp_path / "missing.bin"
     with pytest.raises(FileNotFoundError, match="Local path .* does not exist"):
         store.save_file(missing_file, Path("scene.bin"))
+
+
+def test_store_rejects_a_file_as_file_root(tmp_path):
+    path = tmp_path / "not-a-directory"
+    path.write_text("content")
+    store = object.__new__(Store)
+    store.file_root = path
+
+    with pytest.raises(ValueError, match="exists and is not a directory"):
+        store._ensure_file_root()
+
+
+def test_store_creates_missing_file_root(tmp_path):
+    store = object.__new__(Store)
+    store.file_root = tmp_path / "parent" / "store"
+
+    store._ensure_file_root()
+
+    assert store.file_root.is_dir()
+
+
+def test_store_initializes_database_factory(monkeypatch, tmp_path):
+    config = make_system_config(tmp_path / "store")
+    engine = object()
+    session_factory = object()
+    create_engine = Mock(return_value=engine)
+    sessionmaker = Mock(return_value=session_factory)
+    monkeypatch.setattr(implementation_module, "create_engine", create_engine)
+    monkeypatch.setattr(implementation_module, "sessionmaker", sessionmaker)
+    store = object.__new__(Store)
+    store.config = config
+
+    store._ensure_db()
+
+    assert store.engine is engine
+    assert store.session is session_factory
+    create_engine.assert_called_once_with(config.storage.local.db_url)
+    sessionmaker.assert_called_once_with(engine)
+
+
+def test_store_propagates_database_initialization_errors(monkeypatch, tmp_path):
+    config = make_system_config(tmp_path / "store")
+    monkeypatch.setattr(
+        implementation_module,
+        "create_engine",
+        Mock(side_effect=RuntimeError("database unavailable")),
+    )
+    store = object.__new__(Store)
+    store.config = config
+
+    with pytest.raises(RuntimeError, match="database unavailable"):
+        store._ensure_db()
+
+
+class UnsupportedProduct(DataProduct):
+    pass
+
+
+def test_store_operations_reject_unsupported_products():
+    store = object.__new__(WritableStore)
+    product = UnsupportedProduct(versions=Versions({}))
+
+    with pytest.raises(TypeError, match="Unsupported data product"):
+        store.get(UnsupportedProduct)
+    with pytest.raises(TypeError, match="Unsupported data product"):
+        store.available_days(cast(DataProduct, UnsupportedProduct))
+    with pytest.raises(TypeError, match="Unsupported data product"):
+        store.get_by_id(UnsupportedProduct, 1)
+    with pytest.raises(TypeError, match="Unsupported data product"):
+        store.put(product)
+    with pytest.raises(TypeError, match="Unsupported data product"):
+        store.delete(product)
+
+
+def test_delete_file_handles_present_and_missing_files(tmp_path):
+    store = object.__new__(WritableStore)
+    store.file_root = tmp_path
+    path = tmp_path / "file.bin"
+    path.write_bytes(b"data")
+
+    store.delete_file(Path("file.bin"))
+    assert not path.exists()
+    store.delete_file(Path("file.bin"), error_ok=True)
+    with pytest.raises(FileNotFoundError):
+        store.delete_file(Path("file.bin"))
+
+
+def test_available_days_uses_model_query_and_returns_compressed_days(monkeypatch):
+    class Model:
+        available_days = Mock(return_value="statement")
+
+    class Scalars:
+        def all(self):
+            return [date(2024, 1, 1), date(2024, 1, 3), date(2024, 1, 5)]
+
+    session = Mock()
+    session.scalars.return_value = Scalars()
+    context = Mock()
+    context.__enter__ = Mock(return_value=session)
+    context.__exit__ = Mock(return_value=False)
+    store = object.__new__(Store)
+    store.session = Mock(return_value=context)
+    monkeypatch.setitem(DB_MODELS, UnsupportedProduct, Model)
+
+    result = store.available_days(
+        cast(DataProduct, UnsupportedProduct),
+        date(2024, 1, 1),
+        date(2024, 1, 31),
+        platform="platform",
+    )
+
+    assert list(result) == [date(2024, 1, 1), date(2024, 1, 3), date(2024, 1, 5)]
+    Model.available_days.assert_called_once_with(
+        date(2024, 1, 1),
+        date(2024, 1, 31),
+        platform="platform",
+    )
+    session.scalars.assert_called_once_with("statement")
+
+
+def test_get_by_id_returns_product_and_reports_missing_rows():
+    product = Mock()
+    row = Mock()
+    row.to_data_product.return_value = product
+    session = Mock()
+    session.scalars.return_value.one_or_none.return_value = row
+    context = Mock()
+    context.__enter__ = Mock(return_value=session)
+    context.__exit__ = Mock(return_value=False)
+    store = object.__new__(Store)
+    store.session = Mock(return_value=context)
+
+    assert store.get_by_id(SceneListProduct, 12) is product
+
+    session.scalars.return_value.one_or_none.return_value = None
+    with pytest.raises(LookupError, match="No SceneList found for ID 12"):
+        store.get_by_id(SceneListProduct, 12)
+
+
+def test_delete_removes_row_and_supports_error_ok(monkeypatch):
+    class Model:
+        __name__ = "Model"
+        find = Mock(return_value="statement")
+
+    product = UnsupportedProduct(versions=Versions({}))
+    session = Mock()
+    context = Mock()
+    context.__enter__ = Mock(return_value=session)
+    context.__exit__ = Mock(return_value=False)
+    store = object.__new__(WritableStore)
+    store.session = Mock()
+    store.session.begin.return_value = context
+    monkeypatch.setitem(DB_MODELS, UnsupportedProduct, Model)
+    row = Mock()
+    session.scalars.return_value.one_or_none.return_value = row
+
+    store.delete(product)
+    session.delete.assert_called_once_with(row)
+
+    session.scalars.return_value.one_or_none.return_value = None
+    store.delete(product, error_ok=True)
+    with pytest.raises(LookupError, match="No Model found"):
+        store.delete(product)
+
+
+def test_ensure_version_commits_refreshes_and_loads_relationship():
+    store = object.__new__(WritableStore)
+    version_set = Mock()
+    version_set.versions = []
+    store._ensure_version = Mock(return_value=version_set)
+    session = Mock()
+    context = Mock()
+    context.__enter__ = Mock(return_value=session)
+    context.__exit__ = Mock(return_value=False)
+    store.session = Mock(return_value=context)
+    versions = Versions({VersionedComponent.SOFTWARE: "1.2.3"})
+
+    assert store.ensure_version(versions) is version_set
+    store._ensure_version.assert_called_once_with(session, versions)
+    session.commit.assert_called_once_with()
+    session.refresh.assert_called_once_with(version_set)
+
+
+def test_ensure_version_reports_missing_components_and_version_sets(monkeypatch):
+    store = object.__new__(WritableStore)
+    session = Mock()
+    session.scalars.return_value.all.return_value = []
+
+    with pytest.raises(RuntimeError, match="all component versions"):
+        store._ensure_version(
+            session,
+            Versions({VersionedComponent.SOFTWARE: "1.2.3"}),
+        )
+
+    monkeypatch.setattr(
+        implementation_module.Versions,
+        "current",
+        Mock(return_value=Versions({})),
+    )
+    session.scalar.return_value = None
+    with pytest.raises(RuntimeError, match="Failed to ensure version set"):
+        store._ensure_version(session)
