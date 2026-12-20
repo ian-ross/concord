@@ -17,7 +17,6 @@ from pyresample.image import ImageContainer
 from pyresample.utils import generate_nearest_neighbour_linesample_arrays
 from rasterio.transform import from_bounds
 
-from .bands import BandArray
 from .cache import Cache
 
 
@@ -164,7 +163,7 @@ LCC_LONLAT_UR = lcc_to_lonlat.transform(LCC_EXTENT[2], LCC_EXTENT[3])
 
 # Types that are supported by the Grid.reproject method.
 
-Reprojectable = xr.Dataset | xr.DataArray | np.ndarray | BandArray
+Reprojectable = xr.Dataset | xr.DataArray | np.ndarray
 
 
 class Grid(HasCells):
@@ -375,10 +374,6 @@ class Grid(HasCells):
     def reproject(self, data: np.ndarray, target: Self) -> np.ndarray:
         ...
 
-    @overload
-    def reproject(self, data: BandArray, target: Self) -> BandArray:
-        ...
-
     def reproject(
             self, data: Reprojectable, target: Self, variables=None
     ) -> Reprojectable:
@@ -458,15 +453,6 @@ class Grid(HasCells):
                             raise ValueError(
                                 'can only reproject rank 2 or 3 arrays'
                             )
-
-                case BandArray():
-                    out = BandArray(target)
-                    for band in data._data:
-                        con = ImageContainer(data[band], self.area)
-                        out[band] = con.get_array_from_linesample(
-                            row_indexes, col_indexes
-                        )
-                    return out
 
                 case _:
                     raise ValueError('invalid data for reprojection')

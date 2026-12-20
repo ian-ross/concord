@@ -4,6 +4,7 @@ from typing import cast
 
 from concord.enums import Platform, Region, Sensor
 from concord.products import SceneList
+from concord.services import provide_services
 from hatchet_sdk import Context
 from pydantic import BaseModel
 
@@ -32,8 +33,10 @@ class SceneListOutput(BaseModel):
 )
 def build_scene_list(input: SceneListInput, ctx: Context) -> SceneListOutput:
     store = cast(Lifespan, ctx.lifespan).store
-    scene_list = SceneList.for_day(
-        input.platform, input.sensor, input.region, input.day
-    )
+    config = cast(Lifespan, ctx.lifespan).config
+    with provide_services(config):
+        scene_list = SceneList.for_day(
+            input.platform, input.sensor, input.region, input.day
+        )
     store.put(scene_list)
     return SceneListOutput(success=True)

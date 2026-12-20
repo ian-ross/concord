@@ -53,7 +53,7 @@ detections.
 
 ## NASA LAADS
 
-`concord.services.laads.Client` lists and downloads satellite data views
+`concord.services.laads.LAADSClient` lists and downloads satellite data views
 (granules) from the NASA LAADS archive. (This is primarily used for data from
 the VIIRS instrument.) A LAADS bearer token is required when constructing the
 client (you can get a token by registering for an account at

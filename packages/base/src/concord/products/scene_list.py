@@ -38,9 +38,8 @@ class SceneList(DataProduct):
                 from concord.instruments.goes_abi import list_scenes
                 scene_times = list_scenes(platform, region, day, channels)
             case Sensor.VIIRS:
-                # from concord.instruments.viirs import list_scenes
-                # scene_times = list_scenes(platform, region, day, channels)
-                raise NotImplementedError('VIIRS scene list not implemented yet')
+                from concord.instruments.viirs import list_scenes
+                scene_times = list_scenes(platform, region, day, channels)
             case _:
                 raise ValueError(f'Unsupported sensor: {sensor}')
         return SceneList(

@@ -6,16 +6,9 @@ from logging import Logger
 from pathlib import Path
 
 import httpx
+from concord.config import SystemConfig
 from httpx_retries import Retry, RetryTransport
-from pydantic import BaseModel
 from tqdm import tqdm
-
-
-class Config(BaseModel):
-    """Configuration for the LAADS API client."""
-
-    token: str
-
 
 # The LAADS API sometimes returns 401 or 404 errors for valid requests, so we
 # retry a few times.
@@ -35,11 +28,11 @@ transport = RetryTransport(retry=retry)
 BASE_URL = 'https://ladsweb.modaps.eosdis.nasa.gov/api/v2/'
 
 
-class Client:
+class LAADSClient:
     @classmethod
-    def from_config(cls, config: Config) -> Client:
+    def from_config(cls, config: SystemConfig) -> LAADSClient:
         """Create a Client from a Config object."""
-        return cls(config.token)
+        return cls(config.services.laads.token)
 
     def __init__(self, token: str):
         # Retrieve API token (required for download endpoints).

@@ -15,8 +15,8 @@ from pathlib import Path
 import httpx
 import libarchive
 import pyarrow.parquet as pq
+from concord.config import SystemConfig
 from httpx_retries import Retry, RetryTransport
-from pydantic import BaseModel
 
 # Retry logic for GMN downloads.
 
@@ -319,16 +319,11 @@ class RunDirectory:
         return result
 
 
-class Config(BaseModel):
-    """Configuration for GMN access."""
-    gmn_token: str
-
-
 class CameraArchive:
     @classmethod
-    def from_config(cls, config: Config) -> CameraArchive:
+    def from_config(cls, config: SystemConfig) -> CameraArchive:
         """Create a CameraArchive from a Config object."""
-        return cls(config.gmn_token)
+        return cls(config.services.gmn.token)
 
     def __init__(self, token: str):
         self.token = token

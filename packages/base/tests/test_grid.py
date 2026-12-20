@@ -4,7 +4,6 @@ import numpy as np
 import pytest
 import xarray as xr
 from concord import grid as grid_module
-from concord.bands import BandArray
 from concord.grid import (
     LONLAT_CRS,
     Grid,
@@ -262,19 +261,6 @@ def test_reproject_dataset_uses_default_variables():
     result = source.reproject(data, target)
 
     assert set(result.data_vars) == {"second"}
-
-
-def test_reproject_band_array_preserves_band_names_and_sets_target_grid():
-    source, target = matching_grids()
-    bands = BandArray(source)
-    bands["C13"] = np.array([[1, 2], [3, 4]])
-    bands["C15"] = np.array([[5, 6], [7, 8]])
-
-    result = source.reproject(bands, target)
-
-    assert result.grid is target
-    np.testing.assert_array_equal(result["C13"], bands["C13"])
-    np.testing.assert_array_equal(result["C15"], bands["C15"])
 
 
 def test_reproject_rejects_unsupported_array_ranks_and_types():

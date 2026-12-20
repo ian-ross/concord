@@ -1,3 +1,3 @@
-from .data import VIIRSFiles, list_files
+from .data import list_scenes
 
-__all__ = ["VIIRSFiles", "list_files"]
+__all__ = ['list_scenes']

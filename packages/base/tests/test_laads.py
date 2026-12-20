@@ -15,7 +15,7 @@ def block_live_http(monkeypatch: pytest.MonkeyPatch):
 
 
 def test_list_granules_requests_details_and_filters_acquisition_times():
-    client = laads.Client("secret-token")
+    client = laads.LAADSClient("secret-token")
     client._make_request = Mock(return_value={
         "content": [
             {"self": "/archive/VNP02IMG.A2024001.0553.002.old.nc"},
@@ -49,7 +49,7 @@ def test_time_filter_handles_julian_days_and_inclusive_bounds():
         "VNP02IMG.A2024001.0001.002.third.nc",
     ]
 
-    assert laads.Client.time_filter(
+    assert laads.LAADSClient.time_filter(
         names,
         utc_datetime(2023, 12, 31, 23, 59),
         utc_datetime(2024, 1, 1, 0, 0),
@@ -68,7 +68,7 @@ def test_make_request_uses_bearer_token_and_returns_json(
     client_factory = Mock(return_value=http_client)
     monkeypatch.setattr(laads.httpx, "Client", client_factory)
 
-    result = laads.Client("secret-token")._make_request(
+    result = laads.LAADSClient("secret-token")._make_request(
         "content/details", products="VNP02IMG"
     )
 
@@ -164,7 +164,7 @@ def test_retrieve_granule_streams_file_and_logs_download(
     )
     logger = Mock()
 
-    size = laads.Client("secret-token").retrieve_granule(
+    size = laads.LAADSClient("secret-token").retrieve_granule(
         tmp_path, "granule.nc", logger
     )
 
@@ -196,7 +196,7 @@ def test_retrieve_granule_allows_missing_content_length(
     response = DownloadResponse([b"content"], content_length=None)
     install_download_fakes(monkeypatch, response)
 
-    size = laads.Client("token").retrieve_granule(tmp_path, "granule.nc")
+    size = laads.LAADSClient("token").retrieve_granule(tmp_path, "granule.nc")
 
     assert size == 0
     assert (tmp_path / "granule.nc").read_bytes() == b"content"
@@ -212,4 +212,4 @@ def test_retrieve_granule_rejects_incomplete_download(
     with pytest.raises(
         RuntimeError, match=r"VIIRS data download failed: granule\.nc"
     ):
-        laads.Client("token").retrieve_granule(tmp_path, "granule.nc")
+        laads.LAADSClient("token").retrieve_granule(tmp_path, "granule.nc")
