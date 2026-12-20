@@ -133,7 +133,7 @@ class LoginClient:
         return self.response
 
 
-def test_download_logs_in_fetches_tles_and_ignores_duplicates(
+def test_download_skips_ranges_that_have_already_been_fetched(
     database: space_track.TLEDatabase,
     monkeypatch: pytest.MonkeyPatch,
 ):
@@ -156,10 +156,14 @@ def test_download_logs_in_fetches_tles_and_ignores_duplicates(
         space_track.SPACE_TRACK_BASE_URL + "/ajaxauth/login",
         {"identity": "user", "password": "password"},
     )
-    assert get.call_args_list == [
-        ((expected_url,), {"cookies": cookies}),
-        ((expected_url,), {"cookies": cookies}),
-    ]
+    client_factory.assert_called_once_with()
+    get.assert_called_once_with(expected_url, cookies=cookies)
+    assert database.conn.execute(
+        """
+        SELECT platforms.name, downloads.date_from, downloads.date_to
+        FROM downloads JOIN platforms ON downloads.platform = platforms.id
+        """
+    ).fetchall() == [(PLATFORM, "2024-01-01", "2024-01-02")]
     rows = database.conn.execute(
         """
         SELECT platforms.name, tles.epoch, tles.line1, tles.line2
