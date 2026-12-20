@@ -6,8 +6,8 @@ import concord.storage.local.models
 from alembic import context
 from concord.config import SystemConfig
 from concord.storage.local.models.types import AreaInfoJSON, TimeListJSON
-from sqlalchemy import create_engine, pool
 from geoalchemy2 import alembic_helpers
+from sqlalchemy import create_engine, pool
 
 # this is the Alembic Config object, which provides
 # access to the values within the .ini file in use.

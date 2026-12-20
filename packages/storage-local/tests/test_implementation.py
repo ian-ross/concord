@@ -1,9 +1,10 @@
 from datetime import date
 from pathlib import Path
 from typing import cast
-from unittest.mock import Mock
+from unittest.mock import MagicMock, Mock
 
 import pytest
+from alembic.script import ScriptDirectory
 from concord.config import SystemConfig
 from concord.enums import Platform, Region, Sensor
 from concord.products.base import DataProduct
@@ -17,8 +18,14 @@ from concord.storage.local.models import VersionSet as VersionSetModel
 from concord.storage.local.models.versions import version_set_versions
 from concord.time import TimeList, utc_datetime
 from concord.versions import VersionedComponent, Versions
-from sqlalchemy import Engine, Table, func, select
+from sqlalchemy import Engine, Table, create_engine, func, select
 from sqlalchemy.orm import selectinload, sessionmaker
+
+
+def application_migration_heads() -> list[str]:
+    return sorted(
+        ScriptDirectory(implementation_module.MIGRATIONS_PATH).get_heads()
+    )
 
 
 def make_system_config(file_root: Path) -> SystemConfig:
@@ -230,21 +237,40 @@ def test_store_creates_missing_file_root(tmp_path):
 
 def test_store_initializes_database_factory(monkeypatch, tmp_path):
     config = make_system_config(tmp_path / "store")
-    engine = object()
+    connection = Mock()
+    connection_context = MagicMock()
+    connection_context.__enter__.return_value = connection
+    engine = Mock()
+    engine.connect.return_value = connection_context
     session_factory = object()
-    create_engine = Mock(return_value=engine)
-    sessionmaker = Mock(return_value=session_factory)
-    monkeypatch.setattr(implementation_module, "create_engine", create_engine)
-    monkeypatch.setattr(implementation_module, "sessionmaker", sessionmaker)
+    create_engine_mock = Mock(return_value=engine)
+    sessionmaker_mock = Mock(return_value=session_factory)
+    monkeypatch.setattr(
+        implementation_module,
+        "create_engine",
+        create_engine_mock,
+    )
+    monkeypatch.setattr(
+        implementation_module,
+        "sessionmaker",
+        sessionmaker_mock,
+    )
     store = object.__new__(Store)
     store.config = config
+    store._ensure_db_migrations = Mock()
 
     store._ensure_db()
 
     assert store.engine is engine
     assert store.session is session_factory
-    create_engine.assert_called_once_with(config.storage.local.db_url)
-    sessionmaker.assert_called_once_with(engine)
+    create_engine_mock.assert_called_once_with(
+        config.storage.local.db_url,
+        pool_pre_ping=True,
+    )
+    engine.connect.assert_called_once_with()
+    connection.exec_driver_sql.assert_called_once_with("SELECT 1")
+    store._ensure_db_migrations.assert_called_once_with(connection)
+    sessionmaker_mock.assert_called_once_with(engine)
 
 
 def test_store_propagates_database_initialization_errors(monkeypatch, tmp_path):
@@ -259,6 +285,78 @@ def test_store_propagates_database_initialization_errors(monkeypatch, tmp_path):
 
     with pytest.raises(RuntimeError, match="database unavailable"):
         store._ensure_db()
+
+
+def test_store_checks_database_connection_and_disposes_failed_engine(
+    monkeypatch,
+    tmp_path,
+):
+    config = make_system_config(tmp_path / "store")
+    engine = Mock()
+    engine.connect.side_effect = RuntimeError("database unavailable")
+    monkeypatch.setattr(
+        implementation_module,
+        "create_engine",
+        Mock(return_value=engine),
+    )
+    store = object.__new__(Store)
+    store.config = config
+
+    with pytest.raises(RuntimeError, match="database unavailable"):
+        store._ensure_db()
+
+    engine.dispose.assert_called_once_with()
+    assert not hasattr(store, "engine")
+    assert not hasattr(store, "session")
+
+
+def test_store_accepts_database_at_application_migration_heads():
+    engine = create_engine("sqlite://")
+    store = object.__new__(Store)
+
+    with engine.begin() as connection:
+        connection.exec_driver_sql(
+            "CREATE TABLE alembic_version "
+            "(version_num VARCHAR(32) NOT NULL PRIMARY KEY)"
+        )
+        connection.exec_driver_sql(
+            "INSERT INTO alembic_version (version_num) VALUES (?)",
+            [(head,) for head in application_migration_heads()],
+        )
+        store._ensure_db_migrations(connection)
+
+
+def test_store_rejects_database_without_migrations():
+    engine = create_engine("sqlite://")
+    store = object.__new__(Store)
+    expected_heads = ", ".join(application_migration_heads())
+
+    with engine.connect() as connection, pytest.raises(
+        RuntimeError,
+        match=f"database: <none>; application: {expected_heads}",
+    ):
+        store._ensure_db_migrations(connection)
+
+
+def test_store_rejects_database_at_unknown_migration_revision():
+    engine = create_engine("sqlite://")
+    store = object.__new__(Store)
+    expected_heads = ", ".join(application_migration_heads())
+
+    with engine.begin() as connection:
+        connection.exec_driver_sql(
+            "CREATE TABLE alembic_version "
+            "(version_num VARCHAR(32) NOT NULL PRIMARY KEY)"
+        )
+        connection.exec_driver_sql(
+            "INSERT INTO alembic_version (version_num) VALUES (?)",
+            ("unknown",),
+        )
+        with pytest.raises(
+            RuntimeError,
+            match=f"database: unknown; application: {expected_heads}",
+        ):
+            store._ensure_db_migrations(connection)
 
 
 class UnsupportedProduct(DataProduct):

@@ -4,6 +4,8 @@ from datetime import date
 from pathlib import Path
 from typing import cast
 
+from alembic.runtime.migration import MigrationContext
+from alembic.script import ScriptDirectory
 from concord import products
 from concord.config import SystemConfig
 from concord.products.base import DataProduct
@@ -11,11 +13,13 @@ from concord.storage import interface
 from concord.storage.local import models
 from concord.time import DayList
 from concord.versions import Versions
-from sqlalchemy import Select, create_engine, select, tuple_
+from sqlalchemy import Connection, Select, create_engine, select, tuple_
 from sqlalchemy.dialects.postgresql import insert as postgresql_insert
 from sqlalchemy.orm import Session, selectinload, sessionmaker
 
 logger = logging.getLogger(__name__)
+
+MIGRATIONS_PATH = Path(__file__).parent / 'alembic'
 
 
 DB_MODELS: dict = {
@@ -43,13 +47,38 @@ class Store(interface.Store):
             self.file_root.mkdir(parents=True, exist_ok=True)
 
     def _ensure_db(self):
+        engine = None
         try:
-            self.engine = create_engine(self.config.storage.local.db_url)
-            self.session = sessionmaker(self.engine)
-            # TODO: Check migrations here.
-        except Exception as e:
-            logger.error(f'Error connecting to database: {e}')
+            engine = create_engine(
+                self.config.storage.local.db_url,
+                pool_pre_ping=True,
+            )
+            with engine.connect() as connection:
+                connection.exec_driver_sql('SELECT 1')
+                self._ensure_db_migrations(connection)
+            session = sessionmaker(engine)
+        except Exception:
+            if engine is not None:
+                engine.dispose()
+            logger.exception('Failed to initialize local storage database')
             raise
+
+        self.engine = engine
+        self.session = session
+
+    def _ensure_db_migrations(self, connection: Connection) -> None:
+        migration_context = MigrationContext.configure(connection)
+        database_heads = set(migration_context.get_current_heads())
+        application_heads = set(ScriptDirectory(MIGRATIONS_PATH).get_heads())
+        if database_heads != application_heads:
+            database_revisions = ', '.join(sorted(database_heads)) or '<none>'
+            application_revisions = ', '.join(sorted(application_heads)) or '<none>'
+            raise RuntimeError(
+                'Database migrations are not up to date '
+                f'(database: {database_revisions}; '
+                f'application: {application_revisions}). '
+                'Run `just db-migrate` before starting the application.'
+            )
 
     def get[T: DataProduct](self, data_product: type[T], **kwargs) -> T:
         """Get a data product from local storage."""
