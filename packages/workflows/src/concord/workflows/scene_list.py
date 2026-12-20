@@ -15,7 +15,7 @@ logger = logging.getLogger(__name__)
 
 
 class SceneListInput(BaseModel):
-    platform: Platform
+    platform: Platform | list[Platform]
     sensor: Sensor
     region: Region
     day: date
@@ -34,9 +34,17 @@ class SceneListOutput(BaseModel):
 def build_scene_list(input: SceneListInput, ctx: Context) -> SceneListOutput:
     store = cast(Lifespan, ctx.lifespan).store
     config = cast(Lifespan, ctx.lifespan).config
+    if not isinstance(input.platform, list):
+        input.platform = [input.platform]
     with provide_services(config):
-        scene_list = SceneList.for_day(
-            input.platform, input.sensor, input.region, input.day
-        )
-    store.put(scene_list)
+        for platform in input.platform:
+            logger.info(
+                'Building scene list for: %s %s @ %s (%s)',
+                platform.value, input.sensor.value, input.day, input.region.value
+            )
+            store.put(
+                SceneList.for_day(
+                    platform, input.sensor, input.region, input.day
+                )
+            )
     return SceneListOutput(success=True)

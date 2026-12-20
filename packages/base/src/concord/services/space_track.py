@@ -37,6 +37,8 @@ class TLEDatabase:
     def download(self, platform: str, start_epoch: date, end_epoch: date):
         """Download TLEs for a given platform and epoch range from
         Space-Track and insert into database."""
+        if self._download_exists(platform, start_epoch, end_epoch):
+            return
         with httpx.Client() as client:
             cookies = self._login(client)
             url = self._space_track_url(platform, start_epoch, end_epoch)
@@ -55,6 +57,7 @@ class TLEDatabase:
                     VALUES ((SELECT id FROM platforms WHERE name = ?), ?, ?, ?)
                 ''', (platform, _epoch_to_timestamp(line1[18:32]), line1, line2))
             self.conn.commit()
+            self._mark_download(platform, start_epoch, end_epoch)
 
     def lookup(self, platform: str, epoch: datetime) -> Orbital:
         """Lookup TLE for a given platform and epoch, downloading data as
@@ -91,6 +94,15 @@ class TLEDatabase:
             self.conn.executemany('''
                 INSERT OR IGNORE INTO platforms (id, name) VALUES (?, ?)
             ''', platform_data)
+            self.conn.execute('''
+                CREATE TABLE IF NOT EXISTS downloads (
+                    id INTEGER PRIMARY KEY AUTOINCREMENT,
+                    platform INTEGER NOT NULL REFERENCES platforms(id),
+                    date_from TEXT NOT NULL,
+                    date_to TEXT NOT NULL,
+                    UNIQUE(platform, date_from, date_to)
+                )
+            ''')
             self.conn.execute('''
                 CREATE TABLE IF NOT EXISTS tles (
                     id INTEGER PRIMARY KEY AUTOINCREMENT,
@@ -153,6 +165,28 @@ class TLEDatabase:
             return result[0], result[1]
         else:
             return None
+
+    def _download_exists(
+            self, platform: str, date_from: date, date_to: date
+    ) -> bool:
+        """Check if a download record exists for the given platform and date
+        range."""
+        cursor = self.conn.cursor()
+        cursor.execute('''
+            SELECT 1 FROM downloads
+            WHERE platform = (SELECT id FROM platforms WHERE name = ?)
+            AND date_from = ? AND date_to = ?
+        ''', (platform, date_from.isoformat(), date_to.isoformat()))
+        return cursor.fetchone() is not None
+
+    def _mark_download(self, platform: str, date_from: date, date_to: date):
+        """Mark a download record for the given platform and date range."""
+        cursor = self.conn.cursor()
+        cursor.execute('''
+            INSERT OR IGNORE INTO downloads (platform, date_from, date_to)
+            VALUES ((SELECT id FROM platforms WHERE name = ?), ?, ?)
+        ''', (platform, date_from.isoformat(), date_to.isoformat()))
+        self.conn.commit()
 
 
 def _epoch_to_timestamp(epoch: str) -> float:
