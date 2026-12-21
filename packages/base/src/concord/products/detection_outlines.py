@@ -6,8 +6,8 @@ from datetime import datetime
 from pathlib import Path
 
 from concord.enums import Platform, Region, Sensor
+from concord.time import format_time
 from concord.types import GeoJSON
-from concord.utils import tstr
 from pydantic import BaseModel
 from shapely import Polygon
 
@@ -43,7 +43,7 @@ class DetectionOutlines(DataProduct):
                 for outline in self.outlines
             ]
         }
-        out_path = tmp_dir / tstr(self.scene_time, 'geojson')
+        out_path = tmp_dir / format_time(self.scene_time, 'geojson')
         logger.info('Saving detection outlines to %s', out_path)
         out_path.write_text(
             json.dumps(feature_collection, indent=2),

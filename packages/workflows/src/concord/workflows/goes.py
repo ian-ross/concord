@@ -11,11 +11,12 @@ from concord.instruments.goes_abi import PipelineInput, PipelineOutput, pipeline
 from concord.products import SceneList
 from concord.storage.interface import WritableStore
 from concord.time import TimeList
+from concord.versions import Versions
 from hatchet_sdk import Context
 from pydantic import BaseModel
 
-from .lifespan import Lifespan
 from .client import hatchet
+from .lifespan import Lifespan
 
 logger = logging.getLogger(__name__)
 
@@ -23,12 +24,14 @@ logger = logging.getLogger(__name__)
 class GOESDayProcessingInput(BaseModel):
     platform: Platform
     day: date
+    versions: Versions | None = None
 
 
 class GOESSceneProcessingInput(BaseModel):
     platform: Platform
     day: date
     scene_time: datetime
+    versions: Versions | None = None
 
 
 class GOESProcessingOutput(BaseModel):
@@ -94,7 +97,7 @@ def process_goes_scene(
 
         # Run full GOES ABI processing pipeline for the given scene and save
         # results to store.
-        pipeline_output = pipeline(pipeline_input)
+        pipeline_output = pipeline(pipeline_input, task_input.versions)
         try:
             _save_composites(pipeline_output, store)
             _save_contrail_detections(pipeline_output, Path(scene_tmp_dir), store)
@@ -189,7 +192,8 @@ async def process_goes_day(
             input=GOESSceneProcessingInput(
                 platform=task_input.platform,
                 day=task_input.day,
-                scene_time=scene_time
+                scene_time=scene_time,
+                versions=task_input.versions
             )
         )
         for scene_time in conus_scene_list.scene_times

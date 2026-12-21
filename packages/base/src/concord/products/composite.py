@@ -4,7 +4,7 @@ from datetime import datetime
 from pathlib import Path
 
 from concord.enums import Platform, Sensor
-from concord.utils import tstr
+from concord.time import format_time
 from rasterio.shutil import copy
 from satpy.scene import Scene
 
@@ -28,7 +28,7 @@ class Composite(FileBackedDataProduct):
             self.composite_name /
             self.platform.path_value /
             self.scene_time.strftime('%Y-%m-%d') /
-            tstr(self.scene_time, 'tif')
+            format_time(self.scene_time, 'tif')
         )
 
     def write_geotiff(

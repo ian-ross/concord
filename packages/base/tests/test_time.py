@@ -2,7 +2,15 @@ import json
 from datetime import date, datetime, timedelta
 
 import pytest
-from concord.time import DayList, DaySequence, TimeList, TimeSequence, utc_datetime
+from concord.time import (
+    DayList,
+    DaySequence,
+    TimeList,
+    TimeSequence,
+    round_time,
+    format_time,
+    utc_datetime,
+)
 from pydantic import BaseModel, ValidationError
 
 
@@ -12,6 +20,18 @@ class TimeListModel(BaseModel):
 
 class DayListModel(BaseModel):
     days: DayList
+
+
+def test_tstr_formats_utc_timestamp():
+    value = utc_datetime(2026, 4, 5, 6, 7, 8)
+
+    assert format_time(value) == "20260405T060708Z"
+
+
+def test_round_time_uses_pandas_frequency_rules():
+    value = utc_datetime(2026, 4, 5, 6, 7, 31)
+
+    assert round_time(value, "min") == utc_datetime(2026, 4, 5, 6, 8)
 
 
 def test_day_sequence_iterates_by_integer_day_step():

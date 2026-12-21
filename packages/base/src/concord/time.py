@@ -5,6 +5,7 @@ from dataclasses import dataclass
 from datetime import UTC, date, datetime, timedelta
 from typing import Any, Self
 
+import pandas as pd
 from pydantic import GetCoreSchemaHandler
 from pydantic_core import CoreSchema, core_schema
 
@@ -16,6 +17,17 @@ def utc_datetime(
 ) -> datetime:
     """Create a UTC datetime object."""
     return datetime(year, month, day, hour, minute, second, microsecond, tzinfo=UTC)
+
+
+def format_time(dt: datetime, suffix: str | None = None) -> str:
+    s = dt.strftime('%Y%m%dT%H%M%SZ')
+    if suffix is not None:
+        s += f'.{suffix}'
+    return s
+
+
+def round_time(dt: datetime, rounding: str) -> datetime:
+    return pd.Timestamp(dt).round(rounding).to_pydatetime()  # type: ignore
 
 
 @dataclass

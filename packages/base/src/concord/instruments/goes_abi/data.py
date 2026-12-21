@@ -8,7 +8,8 @@ import operator
 from pathlib import Path
 from typing import cast
 
-import s3fs
+from s3fs import S3FileSystem
+from concord.dependencies import inject, injected
 from concord.enums import Platform, Region
 from concord.time import TimeList
 from satpy.scene import Scene
@@ -16,11 +17,13 @@ from satpy.scene import Scene
 logger = logging.getLogger(__name__)
 
 
-s3 = s3fs.S3FileSystem(anon=True)
-
-
+@inject
 def list_scenes(
-        platform: Platform, region: Region, day: date, channels: set[str]
+        platform: Platform,
+        region: Region,
+        day: date,
+        channels: set[str],
+        s3: S3FileSystem = injected()
 ) -> TimeList:
     """List the GOES ABI scenes available for the given platform, region, and
     day. Include only scenes that have all of the specified channels available.

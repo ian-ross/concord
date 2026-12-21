@@ -12,7 +12,7 @@ def goes_filename(channel: str, stamp: str, suffix: str = "x") -> str:
     return f"bucket/path/OR_ABI-L1b-RadC-M6{channel}_G19_s{stamp}_e{stamp}_{suffix}.nc"
 
 
-def test_list_scenes_intersects_channel_times_and_ignores_non_netcdf(monkeypatch):
+def test_list_scenes_intersects_channel_times_and_ignores_non_netcdf():
     common = "20260010000000"
     only_c13 = "20260010010000"
     only_c15 = "20260010020000"
@@ -33,13 +33,15 @@ def test_list_scenes_intersects_channel_times_and_ignores_non_netcdf(monkeypatch
             ]
         return []
 
-    monkeypatch.setattr(data.s3, "glob", glob)
+    s3 = Mock()
+    s3.glob.side_effect = glob
 
     result = data.list_scenes(
         Platform.GOES_19,
         Region.GOES_ABI_CONUS,
         date(2026, 1, 1),
         {"C13", "C15"},
+        s3,
     )
 
     assert list(result) == [utc_datetime(2026, 1, 1)]
@@ -54,7 +56,13 @@ def test_list_scenes_intersects_channel_times_and_ignores_non_netcdf(monkeypatch
 )
 def test_list_scenes_rejects_unsupported_inputs(platform, region, message):
     with pytest.raises(ValueError, match=message):
-        data.list_scenes(platform, region, date(2026, 1, 1), {"C13"})
+        data.list_scenes(
+            platform,
+            region,
+            date(2026, 1, 1),
+            {"C13"},
+            Mock(),
+        )
 
 
 def test_bucket_and_variable_names_validate_inputs():

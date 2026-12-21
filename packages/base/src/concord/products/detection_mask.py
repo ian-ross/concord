@@ -10,7 +10,7 @@ import numpy as np
 import pandas as pd
 from concord.enums import Platform, Region, Sensor
 from concord.grid import LCC_GRID
-from concord.utils import tstr
+from concord.time import format_time
 from pydantic import BaseModel, Field
 from pyresample.geometry import AreaDefinition
 from rasterio import open as rasterio_open
@@ -47,7 +47,7 @@ class DetectionComponent(BaseModel):
             f'{detection_mask.sensor.path_value}/'
             f'{detection_mask.platform.path_value}/'
             f'{detection_mask.region.path_value}/'
-            f'{tstr(detection_mask.scene_time)}/'
+            f'{format_time(detection_mask.scene_time)}/'
             f'{self.component_id}'
         )
 
@@ -97,7 +97,7 @@ class DetectionMask(FileBackedDataProduct):
             self.platform.path_value /
             self.region.path_value /
             self.scene_time.strftime('%Y-%m-%d') /
-            tstr(self.scene_time, 'parquet')
+            format_time(self.scene_time, 'parquet')
         )
 
     @classmethod
@@ -189,7 +189,7 @@ class DetectionMask(FileBackedDataProduct):
             ) as dataset:
                 dataset.write(mask, 1)
 
-            out_path = tmp_dir / tstr(self.scene_time, 'tif')
+            out_path = tmp_dir / format_time(self.scene_time, 'tif')
             logger.info('Saving COG detection mask to %s', out_path)
             copy(
                 str(tmp_geotiff_path.resolve()),
